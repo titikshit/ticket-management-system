@@ -1,0 +1,119 @@
+@startuml Event Ticket Booking - ERD
+' PostgreSQL schema for the Event Ticket Booking System.
+' Render: plantuml.com/plantuml, the VS Code PlantUML extension, or a local plantuml.jar.
+' Notation: * = NOT NULL, no * = nullable. Primary keys sit above the divider line.
+
+hide circle
+hide empty methods
+skinparam shadowing false
+skinparam linetype polyline
+skinparam roundcorner 6
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+
+enum "role" as role {
+  USER
+  ADMIN
+}
+
+enum "booking_status" as booking_status {
+  CONFIRMED
+  CANCELLED
+}
+
+entity "users" as users {
+  * id : uuid <<PK>>
+  --
+  * email : varchar <<unique, stored lower-case>>
+  * password_hash : varchar
+  * name : varchar
+  * role : role <<default USER>>
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity "refresh_tokens" as refresh_tokens {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK>>
+  * token_hash : varchar <<unique>>
+  * family_id : uuid <<index>>
+  used_at : timestamptz
+  revoked_at : timestamptz
+  * expires_at : timestamptz
+  * created_at : timestamptz
+}
+
+entity "events" as events {
+  * id : uuid <<PK>>
+  --
+  * code : varchar <<unique, stored upper-case, never reused>>
+  * name : varchar
+  * venue : varchar
+  * category : varchar
+  * starts_at : timestamptz <<index>>
+  * price : numeric(10,2)
+  * capacity : int
+  * seats_available : int
+  deleted_at : timestamptz <<index, soft delete>>
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity "bookings" as bookings {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK, index>>
+  * event_id : uuid <<FK, index>>
+  * tickets : int
+  * total_price : numeric(10,2)
+  * booked_at : timestamptz
+  cancelled_at : timestamptz
+  * status : booking_status <<default CONFIRMED>>
+}
+
+users ||--o{ refresh_tokens : "owns\nON DELETE CASCADE"
+users ||--o{ bookings : "makes\nON DELETE RESTRICT"
+events ||--o{ bookings : "is booked in\nON DELETE RESTRICT"
+
+note bottom of refresh_tokens
+  Rotated on every use. If a token with used_at set
+  is replayed, every row sharing its family_id is revoked.
+end note
+
+note bottom of events
+  Soft-deleted events keep their bookings and their code.
+end note
+
+legend right
+  Relations
+  users 1 --- N refresh_tokens
+  users 1 --- N bookings
+  events 1 --- N bookings
+
+  Check constraints
+  events.price > 0
+  events.capacity >= events.seats_available >= 0
+  bookings.tickets >= 1
+  bookings.total_price = ticket price at booking x tickets
+  (bookings.status = 'CANCELLED') = (bookings.cancelled_at IS NOT NULL)
+
+  Uniqueness
+  users.email: unique, lower-cased on write
+  events.code: globally unique, upper-cased on write,
+  soft-deleted rows keep their code
+
+  Invariant (test after every seat-changing operation)
+  capacity = seats_available + SUM(tickets of CONFIRMED bookings)
+
+  Seat rules
+  book:          seats_available - n   (requires seats_available >= n)
+  cancel:        seats_available + tickets
+  add-seats:     capacity + n and seats_available + n
+  capacity edit: seats_available + (new_capacity - capacity),
+                 rejected if it would drop below 0
+endlegend
+
+@enduml
