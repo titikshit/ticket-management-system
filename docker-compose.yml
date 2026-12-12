@@ -1,0 +1,21 @@
+services:
+  db:
+    build:
+      context: ./docker/postgres
+    container_name: tickets-db
+    environment:
+      POSTGRES_USER: tickets
+      POSTGRES_PASSWORD: tickets
+      POSTGRES_DB: tickets_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - tickets-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tickets -d tickets_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  tickets-pgdata:
