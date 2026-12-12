@@ -1,0 +1,51 @@
+@startuml Event Ticket Booking System - Use Cases
+' Overview only - first read of the assessment document.
+' Render: PlantUML (plantuml.com/plantuml) or import into StarUML 6+.
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Customer" as Customer
+actor "Admin" as Admin
+
+Admin --|> Customer
+
+rectangle "Event Ticket Booking System" {
+  usecase "Register" as UC_Register
+  usecase "Log in" as UC_Login
+
+  usecase "View upcoming events" as UC_List
+  usecase "Search / filter events" as UC_Search
+
+  usecase "Book tickets" as UC_Book
+  usecase "View my bookings" as UC_MyBookings
+  usecase "Cancel booking" as UC_Cancel
+
+  usecase "Add event" as UC_AddEvent
+  usecase "Update event" as UC_UpdateEvent
+  usecase "Delete event" as UC_DeleteEvent
+  usecase "Add seats" as UC_AddSeats
+}
+
+Customer --> UC_Register
+Customer --> UC_Login
+Customer --> UC_List
+Customer --> UC_Search
+Customer --> UC_Book
+Customer --> UC_MyBookings
+Customer --> UC_Cancel
+
+Admin --> UC_AddEvent
+Admin --> UC_UpdateEvent
+Admin --> UC_DeleteEvent
+Admin --> UC_AddSeats
+
+UC_Book ..> UC_Login : <<include>>
+UC_MyBookings ..> UC_Login : <<include>>
+UC_Cancel ..> UC_Login : <<include>>
+UC_AddEvent ..> UC_Login : <<include>>
+UC_UpdateEvent ..> UC_Login : <<include>>
+UC_DeleteEvent ..> UC_Login : <<include>>
+UC_AddSeats ..> UC_Login : <<include>>
+@enduml
