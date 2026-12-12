@@ -1,0 +1,43 @@
+@startuml Event Ticket Booking - Booking Flow
+' Overview sequence: log in -> browse -> book.
+' Render: PlantUML (plantuml.com/plantuml).
+
+autonumber
+skinparam shadowing false
+
+actor "Customer" as U
+participant "React SPA" as SPA
+participant "API (Node/TS)" as API
+participant "PostgreSQL" as DB
+
+U -> SPA : Enter credentials
+SPA -> API : POST /api/auth/login
+API -> DB : Find user, check password
+DB --> API : User record
+API --> SPA : JWT token
+SPA --> U : Logged in
+
+U -> SPA : Open dashboard / search
+SPA -> API : GET /api/events  (or /api/events/search)
+API -> DB : Query upcoming events
+DB --> API : Event list
+API --> SPA : Events with seats available
+SPA --> U : Render events, "Book" enabled
+
+U -> SPA : Pick ticket count, confirm
+SPA -> API : POST /api/events/:id/book  { "tickets": n }
+API -> API : Validate JWT, whole number >= 1
+API -> DB : Read event
+
+alt Request invalid
+  API --> SPA : Clear error (not enough seats / event passed / bad count)
+  note right of API : Seats available unchanged
+else Request valid
+  API -> DB : Decrease seats available by n
+  API -> DB : Insert booking (user, event, tickets, total price,\nbooked at, status = confirmed)
+  DB --> API : Saved
+  API --> SPA : Booking confirmed
+  SPA --> U : Confirmation, booking in "My Bookings"
+end
+
+@enduml
