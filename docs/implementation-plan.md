@@ -25,63 +25,18 @@ Every decision below was made in the planning interview (D1–D11, `docs/decisio
 
 ## Data model
 
-```prisma
-model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
-  passwordHash String
-  name         String
-  role         Role          @default(USER)
-  createdAt    DateTime      @default(now())
-  bookings     Booking[]
-  refreshTokens RefreshToken[]
-}
+Canonical schema: **`docs/diagrams/erd.puml`** (PostgreSQL). It is the single source of truth — no
+Prisma model is duplicated in this plan, and it will not be copied here again. The Phase 0 migration
+must implement that ERD; the plan and the ERD diverge only if the ERD is updated first.
 
-model RefreshToken {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  familyId  String
-  usedAt    DateTime?
-  expiresAt DateTime
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@index([familyId])
-}
+Rules the implementation must uphold (from the ERD):
 
-model Event {
-  id             String    @id @default(uuid())
-  code           String    @unique
-  name           String
-  venue          String
-  category       String
-  startsAt       DateTime
-  price          Decimal   @db.Decimal(10, 2)
-  seatsAvailable Int
-  deletedAt      DateTime?
-  bookings       Booking[]
-  @@index([startsAt])
-  @@index([deletedAt])
-}
-
-model Booking {
-  id         String        @id @default(uuid())
-  userId     String
-  eventId    String
-  tickets    Int
-  totalPrice Decimal       @db.Decimal(10, 2)  // price at booking time × tickets
-  bookedAt   DateTime      @default(now())
-  status     BookingStatus @default(CONFIRMED)
-  user       User          @relation(fields: [userId], references: [id])
-  event      Event         @relation(fields: [eventId], references: [id])
-  @@index([userId])
-  @@index([eventId])
-}
-
-enum Role { USER ADMIN }
-enum BookingStatus { CONFIRMED CANCELLED }
-```
-
-DB constraints beyond Prisma: `seats_available >= 0`, `tickets >= 1`, `price > 0` (raw SQL in the migration).
+- Invariant: `capacity = seats_available + SUM(tickets of CONFIRMED bookings)`.
+- `events.code` unique, case-insensitive (stored upper-case); soft-deleted events keep their code.
+- `users.email` unique, case-insensitive (stored lower-case).
+- `capacity >= seats_available >= 0`, `tickets >= 1`, `price > 0`.
+- `bookings.total_price` is the price snapshot at booking time (never recomputed later).
+- `refresh_tokens` rotate on every use; a replayed token revokes its whole `family_id`.
 
 ## API contract
 
@@ -106,50 +61,21 @@ Validation via zod; unknown fields stripped (not rejected).
 
 Notes: `PUT` sets **capacity**, never raw `seatsAvailable` — the API recomputes available seats in one statement (see below). Seats unchanged on every 4xx booking path; duplicate-code check is case-insensitive (`mode: 'insensitive'`) unless we normalise codes to upper-case on write (do that: store `code` upper-case, compare upper-case).
 
-## Core transactions
+## Core operations (behaviour only)
 
-**Book** (`D4`):
+Implementation lives in `backend/src/modules/*`; this plan does not restate SQL or schema details — those
+follow `docs/diagrams/erd.puml` and the code.
 
-```sql
-BEGIN;
-UPDATE events
-   SET seats_available = seats_available - $n
- WHERE id = $id
-   AND deleted_at IS NULL
-   AND starts_at > now()
-   AND seats_available >= $n
-RETURNING price, seats_available;
--- 0 rows => classify: event missing/deleted => 404, started => 400, seats < n => 409; ROLLBACK
-INSERT INTO bookings (user_id, event_id, tickets, total_price, status)
-VALUES ($uid, $id, $n, $price * $n, 'CONFIRMED');
-COMMIT;
-```
-
-**Cancel** (`D7`):
-
-```sql
-BEGIN;
-SELECT b.*, e.starts_at FROM bookings b JOIN events e ON e.id = b.event_id
- WHERE b.id = $bid FOR UPDATE OF b;
--- missing => 404; b.user_id <> $uid => 403; b.status = CANCELLED => 409; e.starts_at <= now() => 400
-UPDATE bookings SET status = 'CANCELLED' WHERE id = $bid;
-UPDATE events SET seats_available = seats_available + $tickets WHERE id = $eventId;
-COMMIT;
-```
-
-**Event update** (capacity edit):
-
-```sql
--- guard first: $capacity >= SUM(confirmed tickets) else 400
-UPDATE events e
-   SET seats_available = $capacity - COALESCE(
-         (SELECT SUM(b.tickets) FROM bookings b
-           WHERE b.event_id = e.id AND b.status = 'CONFIRMED'), 0)
- WHERE e.id = $id AND e.deleted_at IS NULL
-RETURNING seats_available;
-```
-
-**Refresh** (`D3`): single transaction — look up hash, reject if `usedAt` set (and revoke the whole `familyId`), reject if expired, mark used, insert new row with same `familyId`, return new token.
+- **Book** — single transaction: decrement available seats only when the event is active, not started and
+  has at least `n` seats; then insert the booking with the price snapshot. No seats updated ⇒ classify
+  404 (missing/deleted), 400 (started) or 409 (not enough seats); seats never change on failure.
+- **Cancel** — single transaction: lock the booking, verify owner, status and start time, flip to
+  CANCELLED (with `cancelled_at`), then return its tickets to available seats.
+- **Event update (capacity edit)** — one statement: available becomes new capacity minus confirmed
+  tickets; request rejected when that would drop below zero.
+- **Add seats** — raises `capacity` and `seats_available` by `n` together.
+- **Refresh** — single transaction: mark the presented token used and insert its replacement in the same
+  family; a replayed token marks the whole family revoked.
 
 ## Phases (each ends with a commit or a small commit series)
 
