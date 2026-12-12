@@ -2,6 +2,13 @@
 
 One short entry per real decision. Newest on top.
 
+## 2026-12-12 — Event capacity edits derive available seats
+
+- **Status:** accepted
+- **Context:** An admin edit could overwrite a concurrent booking's seat decrement with a stale absolute seat value.
+- **Decision:** `PUT /api/events/:id` sets total capacity; one statement recomputes `seats_available = capacity − SUM(confirmed tickets)`.
+- **Consequences:** No version column or lock needed; capacity below the sold count is rejected with 400; seats otherwise change only via book, cancel and add-seats.
+
 ## 2026-12-12 — Node.js/TypeScript over Python
 
 - **Status:** accepted
