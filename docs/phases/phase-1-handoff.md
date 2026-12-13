@@ -30,6 +30,69 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (login round 2)
+
+**Branch:** feat/auth-login, HEAD `787ed71` (range `af582ac..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran this time:** `npm test` (backend) — 3 files, **17 passed, 0 failed**; `npm run lint` — 0 errors,
+2 warnings (see item 5). Frontend untouched. Per the updated reviewer persona I do not write to
+`docs/test-reports.md`; these counts are the record.
+
+**Fixed and verified:**
+1. Timing side-channel — **proved by measurement**, not by reading: `bcrypt.compare` against the
+   fabricated `DUMMY_HASH` takes 65 ms versus 56 ms against a real hash, so the unknown-email path now
+   pays the same bcrypt cost as the wrong-password path.
+2. bcrypt is hashed before `prisma.$transaction` opens; the transaction now only writes.
+3. `issueRefreshToken(client, userId)` and `setRefreshCookie(res, token)` extracted; both call sites use
+   them, so the cookie flags exist once.
+4. Tests 8–10 written: wrong password (401, no cookie, token count unchanged), unknown email
+   (`toEqual(wrongPassword.body)` — byte-identical envelope), and the exact user key set
+   `["email", "id", "name", "role"]`.
+5. `fileParallelism: false` in `vitest.config.ts` plus `truncateTables()` in `beforeEach` — the two
+   integration files can no longer wipe each other's rows.
+
+**Changes requested:**
+
+1. **The new token-difference assertion is vacuous.** `auth-login.test.ts` compares
+   `cookieValue` (the bare token, from `refresh=(…)`) with `registerCookie` (the whole
+   `refresh=…; Path=/api/auth; …` header). Those strings can never be equal, and the assertion also
+   passes when `registerCookie` is `undefined` — so a login that reissued the registration token would
+   still be green. Extract the register cookie's value the same way and compare value to value. This is
+   round-3 item 4 only half done.
+2. **`89bee6c` rewrote a test-report entry instead of appending one.** The register-validation run
+   (`79% / 81%`, `13/13`) was edited in place into the login run (`85% / 87%`, `16/16`), so the earlier
+   run's record is gone — `doclog` rule 5 says fix an entry only if it is *wrong*, never overwrite a
+   different run. Restore the old entry and add the login run as a new one.
+3. **That entry still mixes units.** `Result: 4 passed` next to `Notes: 16/16 green`, while the suite is
+   now 3 files / 17 tests. Give files and assertions separately, or only the assertion count.
+4. **`89bee6c` is titled "login approved"** — no reviewer approval exists for this branch; the last two
+   verdicts are *changes requested* and the items above are open. Do not record an approval the reviewer
+   has not given, in a commit message or anywhere else.
+5. **`npm run lint` now lints generated coverage output.** `eslint.config.js` ignores `dist`,
+   `node_modules`, `generated` but not `coverage/`, so `coverage/block-navigation.js` and
+   `coverage/theme.js` produce the two warnings. Add `coverage/**` to the ignores — otherwise the next
+   real warning hides in the noise.
+6. **Still no tester or coder handoff for the login increment.** Round-3 item 5 stands: my review text
+   was committed into this file, but neither role wrote its own entry for test 7 or the login endpoint.
+
+**Notes:**
+1. `DUMMY_HASH` works, but it is hand-built (`"$2b$10$" + "x".repeat(53)`); it only does bcrypt work
+   while bcrypt keeps accepting that string. A `bcrypt.hashSync("dummy", 10)` constant computed at
+   module load is self-evidently a real hash and cannot silently degrade into an instant `false`.
+2. `eslint.config.js` gained `varsIgnorePattern: "^_"` so one test can write
+   `const { name: _name, ...payload }`. That is a project-wide lint relaxation for a single line — either
+   build the payload without the unused binding, or record the policy change in the phase decisions.
+3. `loginUser` still returns `refreshToken` inside its result object (round-3 note 2) — unchanged.
+4. `require-auth.ts` still attaches `req.user` through `(req as unknown as Record<string, unknown>)` and
+   still has no Express augmentation (round-2 item 3 carry-over). Phase 2 will inherit the cast.
+5. The test-local `registerUser()` helper still shadows the service function of the same name
+   (round-3 note 3) — now in the login file too.
+6. Expected 409s still print `prisma:error … users_email_key` in the test output; harmless but noisy.
+
+---
+
 ### 2026-12-13 — Reviewer (login increment)
 
 **Branch:** feat/auth-login (branch point `af582ac`, HEAD "feat: implement login endpoint")
