@@ -149,10 +149,10 @@ export function HomePage() {
         ))}
       </div>
 
-      <section aria-labelledby="popular-heading" className="mt-6">
+      <section aria-labelledby="upcoming-heading" className="mt-6">
         <div className="mb-6 flex items-center justify-between gap-4">
-          <h2 id="popular-heading" className="text-3xl font-bold leading-heading tracking-heading">
-            Popular events
+          <h2 id="upcoming-heading" className="text-3xl font-bold leading-heading tracking-heading">
+            Upcoming events
           </h2>
           <button
             type="button"
@@ -183,7 +183,7 @@ export function HomePage() {
           />
         ) : (
           <>
-            <Carousel label="Popular events">
+            <Carousel label="Upcoming events">
               {carouselItems.map((event) => (
                 <EventCard key={event.id} event={event} onBook={setSelected} />
               ))}
