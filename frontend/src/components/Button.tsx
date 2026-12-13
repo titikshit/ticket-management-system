@@ -12,11 +12,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
 }
 
+export function buttonClasses(variant: Variant = "primary", className = ""): string {
+  return `inline-flex h-[var(--size-button)] items-center justify-center gap-2 rounded-pill px-5 text-sm font-medium transition-colors duration-[var(--duration-base)] disabled:cursor-not-allowed disabled:opacity-45 ${VARIANTS[variant]} ${className}`;
+}
+
 export function Button({ variant = "primary", className = "", ...props }: ButtonProps) {
-  return (
-    <button
-      {...props}
-      className={`inline-flex h-[var(--size-button)] items-center justify-center gap-2 rounded-pill px-5 text-sm font-medium transition-colors duration-[var(--duration-base)] disabled:cursor-not-allowed disabled:opacity-45 ${VARIANTS[variant]} ${className}`}
-    />
-  );
+  return <button {...props} className={buttonClasses(variant, className)} />;
 }

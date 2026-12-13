@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
-import { Button } from "./Button";
+import { Button, buttonClasses } from "./Button";
 
 const navLink =
   "text-sm text-ink transition-colors duration-[var(--duration-base)] hover:text-accent";
@@ -32,7 +32,7 @@ export function Header() {
                 My bookings
               </NavLink>
               {isAdmin ? (
-                <NavLink to="/admin/events" className={navLink}>
+                <NavLink to="/admin/events" className={buttonClasses("primary")}>
                   Admin
                 </NavLink>
               ) : null}
