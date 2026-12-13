@@ -2,6 +2,13 @@
 
 One entry per run. Newest on top.
 
+## 2026-12-13 — integration
+
+- **Command:** `npm test` (backend)
+- **Result:** 2 passed, 0 failed
+- **Coverage:** — (not measured yet)
+- **Notes:** Register endpoint passes against real Postgres (`tickets_test`). Health smoke test passes. Schema migrated with snake_case mapping and uuid/timestamptz types.
+
 ## 2026-12-12 — unit
 
 - **Command:** `npm test` (frontend)
