@@ -30,6 +30,59 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 4 — booking, single round)
+
+**Branch:** feat/auth-login (HEAD `59c5218`, range `4e56659..HEAD`)
+
+**Verdict:** changes requested — single review round for the phase; there is no re-check.
+
+**Ran:** `npm test` (backend) — 11 files, **81 passed, 0 failed**; `npm run lint` — clean.
+
+**Phase-3 fixes verified:** `Number.isFinite` now rejects `Infinity`/`1e400`; `MAX_PAGE` with
+`Number.isSafeInteger` rejects the overflowing page; both cases are asserted in test 9; `createTestUser`
+uses `randomUUID()`; `docs/decision.md` carries a 2026-12-13 entry superseding the "no lock needed" note
+and the 2026-12-12 entry is marked superseded.
+
+**Phase-4 verified:**
+1. The decrement is one conditional `UPDATE … WHERE seats_available >= n AND starts_at > now() AND
+   deleted_at IS NULL RETURNING id, price` inside a transaction, and the booking insert commits with it —
+   so a failure rolls the seats back and no seat is lost or created.
+2. The zero-row path classifies 404 (missing/deleted) → 400 (started) → 409 (not enough seats), and the
+   re-read happens inside the same transaction.
+3. `totalPrice` is the event price at lock time × tickets, stored as `numeric(10,2)`, and it survives a
+   later price change (asserted).
+4. `tickets` must be a JSON number: `0`, `-1`, `1.5`, `"2"`, `null`, missing → 400 with seats untouched.
+5. The last-seat race is real: 10 simultaneous requests → exactly one 201, nine 409, seats 0, one row.
+
+**Changes requested:**
+
+1. **The second concurrency case from the plan is missing.** `docs/implementation-plan.md` (Phase 4) asks
+   for *two* races: 10 requests for 1 remaining seat (covered) and **10 requests for 5 seats ⇒ 5 × 201,
+   5 × 409, seats 0**. The second one is what proves partial-capacity accounting: a bug that let every
+   request through but decremented only once would still pass the single-seat test. Add it.
+2. **Nothing asserts the booking belongs to the caller.** No test checks `booking.user_id` against the
+   authenticated user, so attributing bookings to the wrong user (or to nobody) would pass the suite. Add
+   one assertion — the response has no `userId`, so read it back with Prisma.
+3. **Carry-over, seventh review: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany`
+   with no `where`) and still asserts `code: expect.any(String)`.
+4. **No Tester or Coder handoff for phase 3 or phase 4.** The last role entry is "Coder (Phase 2, option C)".
+   With one review round per phase there is no later checkpoint where a missing handoff would surface.
+
+**Notes:**
+1. Failure classification mixes clocks: the `UPDATE` uses the database's `now()` while the 400/409 branch
+   compares `event.startsAt` to the application's `new Date()`. Under skew an event can be classified as
+   `not_enough_seats` instead of `event_started`. Pass one clock through both.
+2. `req.user!.userId` relies on a non-null assertion; a small typed accessor would remove the `!`.
+3. `app.use("/api", bookingsRouter)` mounts a module router on the whole API surface. Mounting it at
+   `/api/events` with `/:id/book` would match the events module and avoid future collisions.
+4. Phase 5 (cancel) will lock a booking row and then the event row — the reverse order to booking's
+   event → booking. Pick one lock order now, or the first concurrent book/cancel pair can deadlock.
+5. The test-report entry has a doubled blank line again (cosmetic), and `phase-2-events.md`,
+   `phase-3-search.md` and `phase-4-booking.md` are not marked `superseded by` anything, which AGENTS.md
+   asks for once a later phase starts.
+
+---
+
 ### 2026-12-13 — Reviewer (phase 3 — search, single round)
 
 **Branch:** feat/auth-login (HEAD `4e56659`, range `e695151..HEAD`)
