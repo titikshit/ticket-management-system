@@ -1,9 +1,11 @@
-// Stub — coder replaces with real bcrypt implementation in Phase 1.
+import bcrypt from "bcrypt";
 
-export async function hashPassword(_password: string): Promise<string> {
-  throw new Error("Not implemented: hashPassword");
+const SALT_ROUNDS = 10;
+
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, SALT_ROUNDS);
 }
 
-export async function verifyPassword(_password: string, _hash: string): Promise<boolean> {
-  throw new Error("Not implemented: verifyPassword");
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+  return bcrypt.compare(password, hash);
 }
