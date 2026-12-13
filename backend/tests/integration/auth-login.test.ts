@@ -92,4 +92,25 @@ describe("POST /api/auth/login", () => {
     const tokenCount = await prisma.refreshToken.count();
     expect(tokenCount).toBe(1);
   });
+
+  it("rejects an unknown email with the same 401 body as a wrong password", async () => {
+    const { payload } = await registerUser();
+
+    const wrongPassword = await api()
+      .post("/api/auth/login")
+      .send({ email: payload.email, password: "wrong-horse-battery" });
+
+    const unknownEmail = await api()
+      .post("/api/auth/login")
+      .send({ email: `nobody-${randomUUID()}@example.com`, password });
+
+    expect(unknownEmail.status).toBe(401);
+    expect(unknownEmail.body).toEqual(wrongPassword.body);
+    expect(unknownEmail.body.error.code).toBe("invalid_credentials");
+    expect(unknownEmail.body).not.toHaveProperty("user");
+    expect(unknownEmail.body).not.toHaveProperty("accessToken");
+
+    const cookies = unknownEmail.headers["set-cookie"] as unknown as string[] | undefined;
+    expect(cookies).toBeUndefined();
+  });
 });
