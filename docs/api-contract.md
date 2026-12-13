@@ -67,7 +67,8 @@ Seats never change on a failed booking or cancellation.
   "price": 49.99,
   "capacity": 500,
   "photoUrl": null,
-  "seatsAvailable": 500
+  "seatsAvailable": 500,
+  "deletedAt": null
 }
 ```
 
@@ -135,11 +136,14 @@ returns **401**. The current access token stays valid until it expires (15 minut
 
 ### `GET /api/events` — user
 
-Query: `page` (optional).
+Query: `page` (optional), `includeDeleted=true` (admin only).
 
-Upcoming, non-deleted events ordered by `startsAt` ascending.
+By default: upcoming, non-deleted events ordered by `startsAt` ascending. With `includeDeleted=true` an
+admin also receives soft-deleted events, ordered after the active ones (`deletedAt` ascending); the
+payload's `deletedAt` field distinguishes them.
 
-**200** → paged list of Event. **401** `unauthorized`.
+**200** → paged list of Event. **401** `unauthorized`. **403** `forbidden` when a non-admin sends
+`includeDeleted=true`.
 
 ### `GET /api/events/search` — user
 

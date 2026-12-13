@@ -246,6 +246,46 @@ describe("DELETE /api/events/:id", () => {
   });
 });
 
+describe("GET /api/events?includeDeleted=true", () => {
+  it("returns soft-deleted events to an admin", async () => {
+    const { accessToken } = await createTestAdmin();
+    const kept = await createEventAsAdmin(accessToken, { code: "keep-01" });
+    const removed = await createEventAsAdmin(accessToken, { code: "gone-01" });
+    await api()
+      .delete(`/api/events/${removed.body.id}`)
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    const withoutParam = await api().get("/api/events").set("Authorization", `Bearer ${accessToken}`);
+    const withParam = await api()
+      .get("/api/events?includeDeleted=true")
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    expect(withoutParam.body.total).toBe(1);
+    expect(withoutParam.body.data[0].id).toBe(kept.body.id);
+
+    expect(withParam.status).toBe(200);
+    expect(withParam.body.total).toBe(2);
+
+    const deleted = withParam.body.data.find(
+      (event: { id: string }) => event.id === removed.body.id,
+    );
+    expect(deleted.deletedAt).toEqual(expect.any(String));
+    const active = withParam.body.data.find((event: { id: string }) => event.id === kept.body.id);
+    expect(active.deletedAt).toBeNull();
+  });
+
+  it("refuses the parameter for a non-admin", async () => {
+    const { accessToken } = await createTestUser();
+
+    const response = await api()
+      .get("/api/events?includeDeleted=true")
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe("forbidden");
+  });
+});
+
 describe("GET /api/events", () => {
   it("lists only upcoming, non-deleted events ordered by start time", async () => {
     const { accessToken } = await createTestAdmin();
