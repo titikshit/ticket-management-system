@@ -201,3 +201,26 @@ controller/service/schema, auth routes wired into app.ts. Migration applied to b
 - [ ] Tests pass / lint clean (as applicable) — intentionally red per TDD
 - [x] No secrets committed
 - [x] Handoff written before passing
+
+---
+
+### 2026-12-13 — Coder (round 2 — fixes)
+
+**Branch:** chore/phase-1-auth
+
+**Status:** done
+
+**Summary:**
+All 6 reviewer items addressed in commit 338a0c3:
+1. Schema mapped to ERD snake_case, @db.Uuid, @db.Timestamptz(3), migration regenerated
+2. P2002 caught in registerUser, rethrows as 409 conflict
+3. db.ts excludes _prisma_migrations from truncation
+4. Refresh token creation moved into service, env-based TTL, cookie maxAge derived from same value
+5. requireAuth, requireAdmin, createTestUser all implemented for real — no stubs, no comments
+6. Phase 0 marked superseded, test report updated, handoff corrected
+
+**Checklist:**
+- [x] Tests pass / lint clean
+- [x] All 6 reviewer items resolved
+- [x] No secrets committed
+- [x] Handoff written before passing
