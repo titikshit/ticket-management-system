@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import jwt from "jsonwebtoken";
 import { describe, expect, it } from "vitest";
 import { signToken, verifyToken } from "../../src/lib/jwt.js";
+import { env } from "../../src/config/env.js";
 
 describe("signToken", () => {
   it("returns a three-part JWT signed with HS256", () => {
@@ -38,5 +40,13 @@ describe("verifyToken", () => {
     const token = signToken({ sub: randomUUID(), role: "ADMIN" });
 
     expect(verifyToken(token).role).toBe("ADMIN");
+  });
+
+  it("rejects an expired token even with a valid signature", () => {
+    const expired = jwt.sign({ sub: randomUUID(), role: "USER" }, env.JWT_SECRET, {
+      expiresIn: -10,
+    });
+
+    expect(() => verifyToken(expired)).toThrow();
   });
 });
