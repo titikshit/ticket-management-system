@@ -1,5 +1,7 @@
 # Phase 2 — Events (CRUD)
 
+Superseded by phase-3-search.
+
 ## Goal
 
 Admins can create, update and soft-delete events; any authenticated user can list upcoming events,

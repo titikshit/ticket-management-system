@@ -1,5 +1,7 @@
 # Phase 3 — Event search
 
+Superseded by phase-4-booking.
+
 ## Goal
 
 `GET /api/events/search` filters events by name, venue, category, date range and price range, combined

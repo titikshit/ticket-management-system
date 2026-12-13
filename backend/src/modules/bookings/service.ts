@@ -10,6 +10,7 @@ interface BookedRow {
 
 export async function bookTickets(eventId: string, userId: string, input: BookInput) {
   const { tickets } = input;
+  const now = new Date();
 
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<BookedRow[]>`
@@ -18,7 +19,7 @@ export async function bookTickets(eventId: string, userId: string, input: BookIn
              updated_at = now()
        WHERE id = ${eventId}::uuid
          AND deleted_at IS NULL
-         AND starts_at > now()
+         AND starts_at > ${now}
          AND seats_available >= ${tickets}
       RETURNING id, price
     `;
@@ -30,7 +31,7 @@ export async function bookTickets(eventId: string, userId: string, input: BookIn
         throw AppError.notFound("event_not_found", "Event not found");
       }
 
-      if (event.startsAt <= new Date()) {
+      if (event.startsAt <= now) {
         throw AppError.badRequest("event_started", "This event has already started");
       }
 

@@ -4,4 +4,4 @@ import { bookTicketsController } from "./controller.js";
 
 export const bookingsRouter = Router();
 
-bookingsRouter.post("/events/:id/book", requireAuth, bookTicketsController);
+bookingsRouter.post("/:id/book", requireAuth, bookTicketsController);

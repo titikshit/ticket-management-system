@@ -45,7 +45,7 @@ async function book(eventId: string, tickets: unknown, token: string) {
 describe("POST /api/events/:id/book", () => {
   it("books tickets, decrements seats and snapshots the price", async () => {
     const { accessToken: adminToken } = await createTestAdmin();
-    const { accessToken } = await createTestUser();
+    const { accessToken, user } = await createTestUser();
     const event = await seedEvent(adminToken);
 
     const response = await book(event.id, 2, accessToken);
@@ -61,7 +61,11 @@ describe("POST /api/events/:id/book", () => {
 
     const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
     expect(stored.seatsAvailable).toBe(8);
-    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(1);
+
+    const rows = await prisma.booking.findMany({ where: { eventId: event.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.userId).toBe(user.id);
+    expect(rows[0]!.eventId).toBe(event.id);
   });
 
   it("allows booking the remaining seats exactly, then refuses the next attempt", async () => {
@@ -172,6 +176,44 @@ describe("POST /api/events/:id/book", () => {
     const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
     expect(stored.seatsAvailable).toBe(0);
     expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it("attributes the booking to the authenticated user", async () => {
+    const { accessToken: adminToken } = await createTestAdmin();
+    const { accessToken, user } = await createTestUser();
+    const event = await seedEvent(adminToken);
+
+    const response = await book(event.id, 1, accessToken);
+    expect(response.status).toBe(201);
+
+    const stored = await prisma.booking.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(stored.userId).toBe(user.id);
+
+    const other = await createTestUser();
+    const otherBooking = await prisma.booking.findFirst({
+      where: { userId: other.user.id as string },
+    });
+    expect(otherBooking).toBeNull();
+  });
+
+  it("lets five of ten simultaneous two-seat requests take five remaining seats", async () => {
+    const { accessToken: adminToken } = await createTestAdmin();
+    const { accessToken } = await createTestUser();
+    const event = await seedEvent(adminToken, { capacity: 5 });
+
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => book(event.id, 1, accessToken)),
+    );
+
+    const created = responses.filter((response) => response.status === 201);
+    const conflicts = responses.filter((response) => response.status === 409);
+
+    expect(created).toHaveLength(5);
+    expect(conflicts).toHaveLength(5);
+
+    const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(stored.seatsAvailable).toBe(0);
+    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(5);
   });
 
   it("requires authentication", async () => {

@@ -4,6 +4,13 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run` (backend)
+- **Result:** 83 passed, 0 failed (11 files)
+- **Notes:** Phase 4 review fixes — partial-capacity race (5 of 10 two-seat requests), booking ownership asserted, one clock shared between the SQL guard and the classification, router mounted at `/api/events`.
+
+
+## 2026-12-13 — integration
+
 - **Command:** `npx vitest run --coverage` (backend)
 - **Result:** 81 passed, 0 failed (11 files)
 - **Coverage:** 94% statements, 95% lines
