@@ -1,7 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { registerSchema } from "./schema.js";
-import { registerUser, generateFamilyId, createRefreshTokenRecord } from "./service.js";
+import { registerUser, getRefreshCookieMaxAge } from "./service.js";
 import { AppError } from "../../lib/http-error.js";
+import { env } from "../../config/env.js";
 
 export async function registerController(req: Request, res: Response, next: NextFunction) {
   try {
@@ -14,19 +15,16 @@ export async function registerController(req: Request, res: Response, next: Next
 
     const result = await registerUser(parsed.data);
 
-    const familyId = generateFamilyId();
-    const refreshToken = await createRefreshTokenRecord(result.user.id as string, familyId);
-
     res
-      .cookie("refresh", refreshToken, {
+      .cookie("refresh", result.refreshToken, {
         httpOnly: true,
         sameSite: "strict",
-        secure: process.env.NODE_ENV === "production",
+        secure: env.NODE_ENV === "production",
         path: "/api/auth",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
+        maxAge: getRefreshCookieMaxAge(),
       })
       .status(201)
-      .json(result);
+      .json({ user: result.user, accessToken: result.accessToken });
   } catch (error) {
     next(error);
   }

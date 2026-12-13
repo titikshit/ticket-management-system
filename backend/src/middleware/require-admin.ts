@@ -1,7 +1,13 @@
-// Stub — coder replaces with real role check in Phase 1.
-
 import type { RequestHandler } from "express";
+import type { AuthenticatedRequest } from "./require-auth.js";
+import { AppError } from "../lib/http-error.js";
 
-export const requireAdmin: RequestHandler = (_req, _res, next) => {
-  next(new Error("Not implemented: requireAdmin"));
+export const requireAdmin: RequestHandler = (req, _res, next) => {
+  const user = (req as unknown as Record<string, unknown>).user as AuthenticatedRequest | undefined;
+
+  if (!user || user.userRole !== "ADMIN") {
+    throw AppError.forbidden("forbidden", "Admin access required");
+  }
+
+  next();
 };
