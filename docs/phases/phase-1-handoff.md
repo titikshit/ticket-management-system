@@ -30,6 +30,137 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (login round 2)
+
+**Branch:** feat/auth-login, HEAD `787ed71` (range `af582ac..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran this time:** `npm test` (backend) — 3 files, **17 passed, 0 failed**; `npm run lint` — 0 errors,
+2 warnings (see item 5). Frontend untouched. Per the updated reviewer persona I do not write to
+`docs/test-reports.md`; these counts are the record.
+
+**Fixed and verified:**
+1. Timing side-channel — **proved by measurement**, not by reading: `bcrypt.compare` against the
+   fabricated `DUMMY_HASH` takes 65 ms versus 56 ms against a real hash, so the unknown-email path now
+   pays the same bcrypt cost as the wrong-password path.
+2. bcrypt is hashed before `prisma.$transaction` opens; the transaction now only writes.
+3. `issueRefreshToken(client, userId)` and `setRefreshCookie(res, token)` extracted; both call sites use
+   them, so the cookie flags exist once.
+4. Tests 8–10 written: wrong password (401, no cookie, token count unchanged), unknown email
+   (`toEqual(wrongPassword.body)` — byte-identical envelope), and the exact user key set
+   `["email", "id", "name", "role"]`.
+5. `fileParallelism: false` in `vitest.config.ts` plus `truncateTables()` in `beforeEach` — the two
+   integration files can no longer wipe each other's rows.
+
+**Changes requested:**
+
+1. **The new token-difference assertion is vacuous.** `auth-login.test.ts` compares
+   `cookieValue` (the bare token, from `refresh=(…)`) with `registerCookie` (the whole
+   `refresh=…; Path=/api/auth; …` header). Those strings can never be equal, and the assertion also
+   passes when `registerCookie` is `undefined` — so a login that reissued the registration token would
+   still be green. Extract the register cookie's value the same way and compare value to value. This is
+   round-3 item 4 only half done.
+2. **`89bee6c` rewrote a test-report entry instead of appending one.** The register-validation run
+   (`79% / 81%`, `13/13`) was edited in place into the login run (`85% / 87%`, `16/16`), so the earlier
+   run's record is gone — `doclog` rule 5 says fix an entry only if it is *wrong*, never overwrite a
+   different run. Restore the old entry and add the login run as a new one.
+3. **That entry still mixes units.** `Result: 4 passed` next to `Notes: 16/16 green`, while the suite is
+   now 3 files / 17 tests. Give files and assertions separately, or only the assertion count.
+4. **`89bee6c` is titled "login approved"** — no reviewer approval exists for this branch; the last two
+   verdicts are *changes requested* and the items above are open. Do not record an approval the reviewer
+   has not given, in a commit message or anywhere else.
+5. **`npm run lint` now lints generated coverage output.** `eslint.config.js` ignores `dist`,
+   `node_modules`, `generated` but not `coverage/`, so `coverage/block-navigation.js` and
+   `coverage/theme.js` produce the two warnings. Add `coverage/**` to the ignores — otherwise the next
+   real warning hides in the noise.
+6. **Still no tester or coder handoff for the login increment.** Round-3 item 5 stands: my review text
+   was committed into this file, but neither role wrote its own entry for test 7 or the login endpoint.
+
+**Notes:**
+1. `DUMMY_HASH` works, but it is hand-built (`"$2b$10$" + "x".repeat(53)`); it only does bcrypt work
+   while bcrypt keeps accepting that string. A `bcrypt.hashSync("dummy", 10)` constant computed at
+   module load is self-evidently a real hash and cannot silently degrade into an instant `false`.
+2. `eslint.config.js` gained `varsIgnorePattern: "^_"` so one test can write
+   `const { name: _name, ...payload }`. That is a project-wide lint relaxation for a single line — either
+   build the payload without the unused binding, or record the policy change in the phase decisions.
+3. `loginUser` still returns `refreshToken` inside its result object (round-3 note 2) — unchanged.
+4. `require-auth.ts` still attaches `req.user` through `(req as unknown as Record<string, unknown>)` and
+   still has no Express augmentation (round-2 item 3 carry-over). Phase 2 will inherit the cast.
+5. The test-local `registerUser()` helper still shadows the service function of the same name
+   (round-3 note 3) — now in the login file too.
+6. Expected 409s still print `prisma:error … users_email_key` in the test output; harmless but noisy.
+
+---
+
+### 2026-12-13 — Reviewer (login increment)
+
+**Branch:** feat/auth-login (branch point `af582ac`, HEAD "feat: implement login endpoint")
+
+**Verdict:** changes requested
+
+**How this review was done:** shell access was blocked in this session, so `npm test` / `npm run lint`
+could **not** be run and no test-report entry was added. Everything below comes from reading the tree.
+The two run-based checklist items are therefore unverified by me, not failed — re-run both before merge.
+
+**Re-verified round-3 fixes (now on `main` via PR #8):**
+- All four ERD check constraints are present in `20261213014258_add_auth_models/migration.sql`
+  (`events_price_check`, `events_seats_check`, `bookings_tickets_check`,
+  `bookings_status_cancelled_check`).
+- `TokenUser` is gone from `types/auth.ts`; `requireAdmin` now returns 401 when no user is attached
+  and 403 only for a non-admin role.
+- `registerUser` runs user + refresh-token inserts in one `$transaction`.
+- Tests 3–6 exist and `truncateTables()` is wired into the integration tests.
+
+**Login increment — what is right:**
+- `invalid_credentials` with an identical message for both unknown email and wrong password (D21).
+- Cookie is `httpOnly`, `SameSite=Strict`, `path=/api/auth`, `maxAge` from the same env TTL as the row.
+- Access token payload is `{ sub, role }` (D20); the response never carries `passwordHash`.
+- Test 7 asserts the echoed user, the cookie flags and `userCount === 1` after login, and truncates
+  before each test, so it no longer depends on leftover rows.
+
+**Changes requested:**
+
+1. **Login leaks email existence through timing.** `loginUser` returns 401 immediately when
+   `findUnique` misses, but spends a bcrypt compare (~100 ms at 10 rounds) when the email exists. Same
+   message, measurably different latency — an attacker can enumerate accounts, which is exactly what
+   D21 and the checklist rule intend to prevent. When the user is missing, still run
+   `verifyPassword(input.password, DUMMY_HASH)` against a constant hash before throwing.
+2. **bcrypt runs inside the DB transaction in `registerUser`.**
+   `passwordHash: await hashPassword(input.password)` sits inside `prisma.$transaction`, so a pooled
+   connection and an open transaction are held for ~100 ms of CPU work per registration; under
+   concurrent sign-ups that is how the Prisma pool starves. Hash first, then open the transaction with
+   the finished string.
+3. **Refresh-token minting is now copy-pasted.** The generate → hash → `create` block appears in both
+   `registerUser` and `loginUser`, and the identical `res.cookie("refresh", …)` options block appears in
+   both controllers. Refresh and logout will make it four copies, and the cookie flags are the part you
+   cannot afford to let drift. Extract one `issueRefreshToken(client, userId)` in the service (taking
+   `Prisma.TransactionClient | PrismaClient` so the register transaction keeps working) and one
+   `setRefreshCookie(res, token)` / `clearRefreshCookie(res)` pair in the controller layer.
+4. **Test 7 does not prove a token was issued.** It checks the cookie *flags* but not that a
+   `refresh_tokens` row was created for the login, nor that it differs from the registration token. Add
+   `expect(await prisma.refreshToken.count()).toBe(2)` and assert the login cookie value is non-empty and
+   not equal to the register cookie value — otherwise a login that returns a stale/empty token still passes.
+5. **No handoff for this increment.** The last entry in this file is the coder's round-3 fixes; neither
+   the Tester (test 7) nor the Coder (login endpoint) wrote one. The tester's persona requires it.
+6. **`docs/test-reports.md` count is inconsistent.** The round-3 entry says `4 passed` and, in the same
+   entry, `14/14 green` — pick the real numbers (files vs assertions) and label them.
+
+**Notes:**
+1. `service.ts` imports `verifyPassword` in a second `import` from `../../lib/password.js` at the bottom
+   of the import block. Harmless, but fold it into the first import.
+2. `loginUser` returns `refreshToken` in its result and the controller strips it — same leak-on-refactor
+   risk noted in round 2. Return `{ user, accessToken, refreshToken }` only from an explicit cookie helper.
+3. The test-local `registerUser()` helper shadows the service function of the same name; rename it to
+   `registerAndGetUser` so the test file cannot be misread.
+4. No lockout or rate limiting on `/api/auth/login`. Out of scope for this phase — recorded so it is a
+   deliberate gap, not an oversight.
+5. Tests 8–10 (wrong password, unknown email, response shape) are still to come; test 9 should assert
+   the *message and code* are byte-identical to test 8's, and item 1 above needs a timing test or at
+   least a dummy-hash comment-free implementation.
+
+---
+
 ### 2026-12-13 — Reviewer (round 3)
 
 **Branch:** chore/phase-1-auth
