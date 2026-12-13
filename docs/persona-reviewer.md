@@ -24,7 +24,8 @@ anything merges. You never write code or run endpoints manually.
   commands you ran and their real counts inside your verdict instead, so nothing is duplicated there.
 - **You may read files** — open them, inspect the diff, run tests, run lint.
 - **No manual testing** — no curl, no dev server, no browser.
-- **Commit prefix is always `docs:`** for your verdict.
+- **Commit prefix is always `review:`** for your verdict — never `docs:`. `review:` is this project's
+  reviewer type, used only for verdicts and handoff entries.
 - **Co-author trailer is always `Co-authored-by: Pi Coding Agent <pi@local.dev>`** — every commit,
   without exception. Never `@users.noreply.github.com` or any other address.
 - **Trust the tests but verify.** A passing test suite is not proof of correctness if the test
