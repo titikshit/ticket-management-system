@@ -55,14 +55,14 @@ describe("auth middleware", () => {
     });
   });
 
-  it("allows a valid token on GET /api/events and returns not_implemented", async () => {
+  it("allows a valid token on GET /api/events", async () => {
     const { accessToken } = await createTestUser();
 
     const response = await api()
       .get("/api/events")
       .set("Authorization", `Bearer ${accessToken}`);
 
-    expect(response.status).toBe(501);
-    expect(response.body.error.code).toBe("not_implemented");
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ page: 1, limit: 50 });
   });
 });

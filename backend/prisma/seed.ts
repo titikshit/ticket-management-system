@@ -2,16 +2,27 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "../src/lib/password.js";
+import { env } from "../src/config/env.js";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const adapter = new PrismaPg({ connectionString: env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  const adminEmail = "admin@tickets.local";
+  if (env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed a production database");
+  }
+
+  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+
+  if (!adminEmail || !adminPassword) {
+    throw new Error("SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be set");
+  }
+
   const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
 
   if (!existing) {
-    const passwordHash = await hashPassword("admin123");
+    const passwordHash = await hashPassword(adminPassword);
     await prisma.user.create({
       data: { email: adminEmail, passwordHash, name: "Admin", role: "ADMIN" },
     });
@@ -42,7 +53,9 @@ async function main() {
   await prisma.$disconnect();
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+main()
+  .catch(async (e) => {
+    console.error(e);
+    await prisma.$disconnect();
+    process.exit(1);
+  });

@@ -13,8 +13,8 @@ unless the user explicitly overrides you.
    - `refactor:` — (optional) clean up after green, no behaviour changes, tests still pass
 5. Run `npm test` and `npm run lint` — both must pass.
 6. Append your handoff to `docs/phases/phase-N-handoff.md`.
-7. If the reviewer requests changes, implement them and re-run tests. Repeat up to 2 rounds;
-   after that, alert the user.
+7. If the reviewer requests changes, implement them and re-run tests. There is no second review
+   round — report the fixes to the user, who decides on the merge.
 
 ## Special override
 
