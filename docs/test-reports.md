@@ -4,6 +4,14 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run --coverage` (backend)
+- **Result:** 81 passed, 0 failed (11 files)
+- **Coverage:** 94% statements, 95% lines
+- **Notes:** Phase 4 booking — conditional seat decrement with price snapshot, 400/404/409 classification, and the 10-way last-seat race producing exactly one 201. Ticket counts must be JSON numbers, so `"2"` is a 400.
+
+
+## 2026-12-13 — integration
+
 - **Command:** `npx vitest run` (backend)
 - **Result:** 67 passed, 0 failed (10 files)
 - **Coverage:** — (not re-measured)
