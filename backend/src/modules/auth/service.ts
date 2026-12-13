@@ -13,19 +13,33 @@ export async function registerUser(input: RegisterInput) {
   const email = input.email.toLowerCase();
 
   try {
-    const user = await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(input.password), name: input.name, role: "USER" },
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: { email, passwordHash: await hashPassword(input.password), name: input.name, role: "USER" },
+      });
+
+      const token = generateRefreshToken();
+      const tokenHash = hashToken(token);
+
+      await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          familyId: generateFamilyId(),
+          expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+        },
+      });
+
+      const accessToken = signToken({ sub: user.id, role: user.role });
+
+      return {
+        user: { id: user.id, email: user.email, name: user.name, role: user.role },
+        accessToken,
+        refreshToken: token,
+      };
     });
 
-    const refreshToken = await createRefreshTokenRecord(user.id);
-
-    const accessToken = signToken({ sub: user.id, role: user.role });
-
-    return {
-      user: { id: user.id, email: user.email, name: user.name, role: user.role },
-      accessToken,
-      refreshToken,
-    };
+    return result;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw AppError.conflict("email_taken", "A user with this email already exists");
@@ -44,22 +58,6 @@ function hashToken(token: string): string {
 
 function generateFamilyId(): string {
   return crypto.randomUUID();
-}
-
-async function createRefreshTokenRecord(userId: string): Promise<string> {
-  const token = generateRefreshToken();
-  const tokenHash = hashToken(token);
-
-  await prisma.refreshToken.create({
-    data: {
-      userId,
-      tokenHash,
-      familyId: generateFamilyId(),
-      expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
-    },
-  });
-
-  return token;
 }
 
 export function getRefreshCookieMaxAge(): number {

@@ -4,10 +4,17 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
-- **Command:** `npm test` (backend, coder test-2)
+- **Command:** `npm test` (backend, reviewer round-3 review)
 - **Result:** 3 passed, 0 failed
 - **Coverage:** —
-- **Notes:** Test 2 (duplicate email → 409) green. P2002 catch from earlier fix already handled it. Schema mapped per ERD.
+- **Notes:** Test 2 added and passing on `801f960`; `npm run lint` clean. Expected 409 prints a `prisma:error` block for `users_email_key`.
+
+## 2026-12-13 — integration
+
+- **Command:** `npm test` (backend, coder round-3 fixes)
+- **Result:** 4 passed, 0 failed
+- **Coverage:** —
+- **Notes:** Tests 1–3 green: register 201, duplicate 409, case-insensitive 409. Check constraints, $transaction, type cleanup, requireAdmin 401 fix all applied.
 
 ## 2026-12-13 — integration
 

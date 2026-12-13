@@ -30,6 +30,59 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (round 3)
+
+**Branch:** chore/phase-1-auth
+
+**Verdict:** changes requested (round 3 — continuation granted by the user after the round-2 alert)
+
+**Reviewed:** `338a0c3..HEAD` — `795caa4` (test 2), `801f960`, `231779c`. Backend 3/3 pass, frontend 1/1,
+`npm run lint` clean in both packages.
+
+**Increment verdict:** test 2 is correct and the assertion is strict (`toEqual` on the whole envelope,
+no `user`/`accessToken`, no `Set-Cookie`), but it was **born green** — the round-1 `P2002` fix already
+satisfied it, so no red commit exists for it and `801f960` ("feat: duplicate email returns 409")
+contains **zero source changes**, only docs.
+
+**Round-2 requests — still open, nothing in this increment touched them:**
+1. ERD check constraints still absent — `grep -c CHECK` over the migration returns 0, while `338a0c3`'s
+   body still claims them.
+2. `registerUser` still not transactional — no `$transaction` in `service.ts`.
+3. `types/auth.ts` still exports the unused `TokenUser { id, role }` next to `AuthenticatedRequest
+   { userId, userRole }`, and `requireAdmin` still returns 403 when no user is attached.
+
+**Changes requested (round 3):**
+
+1. **Duplicate-email case-insensitivity is not tested.** The ERD and the implementation both say
+   `users.email` is unique *case-insensitively* and stored lower-case; test 2 only re-posts the exact
+   same string. Add the variant: register `Ada-<uuid>@Example.com`, then `ada-<uuid>@example.com` → 409,
+   and assert the first response's `user.email` is lower-cased. The code already lower-cases, so this
+   should be green immediately — commit it as `test:` and say so, do not add another empty `feat:`.
+2. **The Tester role wrote no handoff for test 2.** `795caa4` commits only the test file; the handoff
+   entry that describes test 2 is the Coder's. Every role appends its own entry before passing.
+3. **`801f960` is a false `feat:` commit.** It changes only `docs/`. Retitle it (or drop it into the
+   docs commit) and record honestly that test 2 required no implementation, rather than implying new
+   behaviour. The TDD ledger for the phase should say test 2 was satisfied by the earlier `P2002` fix.
+4. **Carry-over:** the three round-2 items above need one commit that actually does them — check
+   constraints as raw SQL in the unmerged migration, a `$transaction` around user + refresh token, and
+   one authenticated-user type with an Express augmentation (plus 401-not-403 in `requireAdmin`).
+
+**Notes:**
+1. Expected duplicates print `prisma:error … Unique constraint failed on users_email_key` into the test
+   output because `lib/prisma.ts` logs `"error"` in every non-dev env. A normal 409 is not a server
+   error — quiet the log for that path, or the production logs fill with stack traces users can never
+   act on.
+2. `docs/test-reports.md` now has three consecutive `## 2026-12-13 — integration` entries; the file
+   format has no disambiguator beyond the Notes line. Fine for now, but fold the reviewer runs into one
+   entry next time.
+3. The newest handoff entry is once again at the bottom (`### 2026-12-13 — Coder` after the Coder round-2
+   section) while the header says newest on top.
+4. Test 2 leaves the created user in `tickets_test` (no truncation yet); test 3 onward will keep adding
+   rows, so phase task 13 — wiring `truncateTables()` into the integration tests — needs to land soon to
+   keep the suite honest.
+
+---
+
 ### 2026-12-13 — Reviewer (round 2)
 
 **Branch:** chore/phase-1-auth
