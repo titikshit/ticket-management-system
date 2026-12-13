@@ -7,7 +7,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, TOCTOU fix + review items)
 - **Result:** 21 passed, 0 failed
 - **Coverage:** 88% statements, 90% lines
-- **Notes:** Tests 21–26 — all unit tests pass (password hash/verify, JWT sign/verify/expired/tampered). 37/37 green.
+- **Notes:** Tests 21–26 — all unit tests pass (password hash/verify, JWT sign/verify/expired/tampered). 39/39 green. Phase 1 auth complete.
 
 ## 2026-12-13 — integration
 
