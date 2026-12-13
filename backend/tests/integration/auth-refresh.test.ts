@@ -38,10 +38,13 @@ async function registerAndLogin() {
 
   const cookies = login.headers["set-cookie"] as unknown as string[];
   const refreshCookie = cookies.find((cookie) => /^refresh/i.test(cookie));
+  const registerCookies = register.headers["set-cookie"] as unknown as string[];
+  const registerCookie = registerCookies.find((cookie) => /^refresh/i.test(cookie));
 
   return {
     refreshCookie: cookiePair(refreshCookie),
     refreshValue: cookieValue(refreshCookie),
+    registerCookie: cookiePair(registerCookie),
   };
 }
 
@@ -94,5 +97,33 @@ describe("POST /api/auth/refresh", () => {
 
     const tokensAfter = await prisma.refreshToken.count();
     expect(tokensAfter).toBe(tokensBefore);
+  });
+
+  it("revokes the whole family when a used refresh token is replayed", async () => {
+    const { refreshCookie, registerCookie } = await registerAndLogin();
+
+    const first = await api().post("/api/auth/refresh").set("Cookie", refreshCookie);
+    expect(first.status).toBe(200);
+
+    const rotated = (first.headers["set-cookie"] as unknown as string[]).find((cookie) =>
+      /^refresh/i.test(cookie),
+    );
+    const rotatedCookie = cookiePair(rotated);
+
+    const replay = await api().post("/api/auth/refresh").set("Cookie", refreshCookie);
+    expect(replay.status).toBe(401);
+    expect(replay.body.error.code).toEqual(expect.any(String));
+
+    const cookies = replay.headers["set-cookie"] as unknown as string[] | undefined;
+    expect(cookies).toBeUndefined();
+
+    const afterReplay = await api().post("/api/auth/refresh").set("Cookie", rotatedCookie);
+    expect(afterReplay.status).toBe(401);
+
+    const revoked = await prisma.refreshToken.count({ where: { revokedAt: { not: null } } });
+    expect(revoked).toBe(2);
+
+    const otherFamily = await api().post("/api/auth/refresh").set("Cookie", registerCookie);
+    expect(otherFamily.status).toBe(200);
   });
 });
