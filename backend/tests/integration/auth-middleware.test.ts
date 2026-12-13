@@ -11,4 +11,16 @@ describe("auth middleware", () => {
     });
     expect(response.body.error.message.length).toBeGreaterThan(0);
   });
+
+  it.each(["Bearer invalidtoken", "Bearer not.a.jwt", "Bearer ", "invalidtoken"])(
+    "rejects GET /api/events with the Authorization header %j",
+    async (header) => {
+      const response = await api().get("/api/events").set("Authorization", header);
+
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({
+        error: { code: "unauthorized", message: expect.any(String) },
+      });
+    },
+  );
 });
