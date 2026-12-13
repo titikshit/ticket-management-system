@@ -7,7 +7,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, TOCTOU fix + review items)
 - **Result:** 21 passed, 0 failed
 - **Coverage:** 88% statements, 90% lines
-- **Notes:** TOCTOU race fixed (conditional usedAt update). issueRefreshToken extended with familyId param. User fetched via include. ESLint coverage/ ignored. Login test cookie comparison fixed.
+- **Notes:** TOCTOU race fixed. Logout revokes family. clearRefreshCookie extracted. Concurrent TOCTOU test added. 24/24 green.
 
 ## 2026-12-13 — integration
 

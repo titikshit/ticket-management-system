@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { registerSchema, loginSchema } from "./schema.js";
-import { registerUser, loginUser, refreshSession, getRefreshCookieMaxAge } from "./service.js";
+import { registerUser, loginUser, refreshSession, logoutSession, getRefreshCookieMaxAge } from "./service.js";
 import { AppError } from "../../lib/http-error.js";
 import { env } from "../../config/env.js";
 
@@ -11,6 +11,16 @@ function setRefreshCookie(res: Response, token: string): void {
     secure: env.NODE_ENV === "production",
     path: "/api/auth",
     maxAge: getRefreshCookieMaxAge(),
+  });
+}
+
+function clearRefreshCookie(res: Response): void {
+  res.cookie("refresh", "", {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: env.NODE_ENV === "production",
+    path: "/api/auth",
+    maxAge: 0,
   });
 }
 
@@ -62,6 +72,21 @@ export async function refreshController(req: Request, res: Response, next: NextF
 
     setRefreshCookie(res, result.refreshToken);
     res.status(200).json({ accessToken: result.accessToken });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function logoutController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const cookie = req.cookies?.refresh;
+
+    if (cookie) {
+      await logoutSession(cookie);
+    }
+
+    clearRefreshCookie(res);
+    res.status(204).send();
   } catch (error) {
     next(error);
   }
