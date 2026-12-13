@@ -126,4 +126,30 @@ describe("POST /api/auth/refresh", () => {
     const otherFamily = await api().post("/api/auth/refresh").set("Cookie", registerCookie);
     expect(otherFamily.status).toBe(200);
   });
+
+  it("rejects a request with no refresh cookie and issues nothing", async () => {
+    const { refreshCookie } = await registerAndLogin();
+    const tokensBefore = await prisma.refreshToken.count();
+
+    const withoutCookie = await api().post("/api/auth/refresh");
+    const unrelatedCookie = await api()
+      .post("/api/auth/refresh")
+      .set("Cookie", "session=not-a-refresh-token");
+
+    for (const response of [withoutCookie, unrelatedCookie]) {
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({
+        error: { code: expect.any(String), message: expect.any(String) },
+      });
+      expect(response.body).not.toHaveProperty("accessToken");
+
+      const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+      expect(cookies).toBeUndefined();
+    }
+
+    expect(refreshCookie.length).toBeGreaterThan(0);
+
+    const tokensAfter = await prisma.refreshToken.count();
+    expect(tokensAfter).toBe(tokensBefore);
+  });
 });
