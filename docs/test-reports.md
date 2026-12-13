@@ -7,7 +7,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, TOCTOU fix + review items)
 - **Result:** 21 passed, 0 failed
 - **Coverage:** 88% statements, 90% lines
-- **Notes:** Test 21 — password hashing unit test (salted). bcrypt already handles this. 33/33 green.
+- **Notes:** Tests 21–22 — password hashing and verify unit tests. bcrypt handles both. 36/36 green.
 
 ## 2026-12-13 — integration
 
