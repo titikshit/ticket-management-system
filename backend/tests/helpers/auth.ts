@@ -8,7 +8,7 @@ import { signToken } from "../../src/lib/jwt.js";
 export async function createTestUser(
   overrides: Partial<{ email: string; password: string; name: string }> = {},
 ): Promise<{ user: Record<string, unknown>; accessToken: string; cookie: string[] }> {
-  const email = overrides.email ?? `test-${Date.now()}@example.com`;
+  const email = overrides.email ?? `test-${randomUUID()}@example.com`;
   const password = overrides.password ?? "password123";
 
   const res = await request(app)

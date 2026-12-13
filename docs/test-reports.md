@@ -4,6 +4,22 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run` (backend)
+- **Result:** 67 passed, 0 failed (10 files)
+- **Coverage:** — (not re-measured)
+- **Notes:** Phase 3 review fixes — `Infinity`/`1e400` prices and overflowing page numbers now 400, `createTestUser` uses randomUUID, capacity decision log superseded.
+
+
+## 2026-12-13 — integration
+
+- **Command:** `npx vitest run --coverage` (backend)
+- **Result:** 67 passed, 0 failed (10 files)
+- **Coverage:** 93% statements, 95% lines
+- **Notes:** Phase 3 search — name/venue substring, exact category, inclusive date and price bounds, AND combination, 400 on inverted ranges, unknown keys ignored, 50-per-page. Vitest switched to a threads pool with isolate off after the container hit its PID ceiling (144 unreapable zombies from earlier runs).
+
+
+## 2026-12-13 — integration
+
 - **Command:** `npx vitest run --coverage` (backend)
 - **Result:** 54 passed, 0 failed (9 files)
 - **Coverage:** 91% statements, 93% lines

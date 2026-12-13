@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/http-error.js";
 import type { CreateEventInput, UpdateEventInput } from "./schema.js";
+import type { SearchQuery } from "./search-schema.js";
 
 const PAGE_SIZE = 50;
 
@@ -158,4 +159,39 @@ export async function listEvents(page: number) {
     limit: PAGE_SIZE,
     total,
   };
+}
+
+export async function searchEvents(query: SearchQuery, page: number) {
+  const where: Prisma.EventWhereInput = {
+    deletedAt: null,
+    startsAt: { gt: new Date() },
+  };
+
+  if (query.name) where.name = { contains: query.name, mode: "insensitive" };
+  if (query.venue) where.venue = { contains: query.venue, mode: "insensitive" };
+  if (query.category) where.category = query.category;
+
+  const startsAt: Prisma.DateTimeFilter = { gt: new Date() };
+  if (query.from) startsAt.gte = query.from;
+  if (query.to) startsAt.lte = query.to;
+  where.startsAt = startsAt;
+
+  if (query.minPrice !== undefined || query.maxPrice !== undefined) {
+    const price: Prisma.DecimalFilter = {};
+    if (query.minPrice !== undefined) price.gte = query.minPrice;
+    if (query.maxPrice !== undefined) price.lte = query.maxPrice;
+    where.price = price;
+  }
+
+  const [total, events] = await Promise.all([
+    prisma.event.count({ where }),
+    prisma.event.findMany({
+      where,
+      orderBy: { startsAt: "asc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+
+  return { data: events.map(serialise), page, limit: PAGE_SIZE, total };
 }

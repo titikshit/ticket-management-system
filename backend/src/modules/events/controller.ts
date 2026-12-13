@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { createEventSchema, updateEventSchema } from "./schema.js";
-import { createEvent, updateEvent, deleteEvent, listEvents } from "./service.js";
+import { searchQuerySchema, hasInvertedRange } from "./search-schema.js";
+import { createEvent, updateEvent, deleteEvent, listEvents, searchEvents } from "./service.js";
 import { AppError } from "../../lib/http-error.js";
 import { isUuid } from "../../lib/uuid.js";
 
@@ -58,6 +59,22 @@ export async function listEventsController(req: Request, res: Response, next: Ne
     const rawPage = Number(req.query.page ?? 1);
     const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
     const result = await listEvents(page);
+    res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function searchEventsController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const query = parseOrThrow(searchQuerySchema, req.query);
+
+    if (hasInvertedRange(query)) {
+      throw AppError.badRequest("invalid_range", "Range start must not exceed range end");
+    }
+
+    const page = query.page && query.page > 0 ? query.page : 1;
+    const result = await searchEvents(query, page);
     res.status(200).json(result);
   } catch (error) {
     next(error);

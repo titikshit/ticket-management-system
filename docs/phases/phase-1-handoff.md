@@ -30,6 +30,72 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 3 — search, single round)
+
+**Branch:** feat/auth-login (HEAD `4e56659`, range `e695151..HEAD`)
+
+**Verdict:** changes requested — this is the phase's single review round per the updated AGENTS.md and
+persona; there is no re-check, so the items below are what the merge decision should weigh.
+
+**Ran:** `npm test` (backend) — 10 files, **67 passed, 0 failed**; `npm run lint` — clean. Two Prisma
+probes (no endpoint calls) to confirm the failure modes in items 1 and 2.
+
+**Phase-2 fixes verified:**
+1. The capacity edit now runs in one transaction holding `SELECT … FOR UPDATE` on the event row, recomputes
+   `seatsAvailable` from the confirmed-ticket sum inside that lock, and writes through
+   `updateMany({ where: { id, deletedAt: null } })` with a `count` check — both races I raised are closed,
+   and the soft-delete predicate is in the write.
+2. Malformed ids return 404 (`isUuid` guard) and there is now a test for `PUT`/`DELETE` with `not-a-uuid`.
+3. The seed reads `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`, refuses `NODE_ENV=production`, uses the
+   validated `env`, and disconnects on failure; `.env.example` documents both variables.
+4. `createTestAdmin` uses `randomUUID()`.
+
+**Phase-3 verified:** filters combine with AND; `name`/`venue` are case-insensitive substrings; `category`
+matches exactly (the `Concert` case returning 0 is asserted); date and price bounds are inclusive; inverted
+ranges return 400 `invalid_range`; unknown keys are ignored; past and soft-deleted events never appear;
+pagination is 50 per page with a correct `total`; the route requires authentication and sits before the
+`/:id` routes.
+
+**Changes requested:**
+
+1. **`?maxPrice=Infinity` is a 500.** `optionalPrice` refines with `!Number.isNaN(Number(value))`, so
+   `Infinity` (and `1e400`) pass the check and reach Prisma as `price: { lte: Infinity }`, which throws
+   `PrismaClientValidationError` — measured — and `errorHandler` turns that into `internal_error` 500. Any
+   authenticated user can trigger it. Refine with `Number.isFinite` instead, and add the case to test 9.
+2. **A large `?page=` is a 500.** `page` only has to match `/^\d+$/`, so `?page=99999999999999999999`
+   becomes `1e20` and `skip` overflows Prisma's 64-bit int — measured: `PrismaClientValidationError`,
+   i.e. a 500. Cap the page (or reject values whose `(page - 1) * 50` exceeds the int64 range) with a 400,
+   and test it next to the existing page-2 case.
+3. **`createTestUser` still builds its email from `Date.now()`** (helpers/auth.ts) while
+   `createTestAdmin` was fixed — the previous review asked for both. One line.
+4. **The decision log still says the capacity edit needs no lock.** `docs/decision.md` (2026-12-12) states
+   "one statement recomputes `seats_available = …`" and "no version column or lock needed"; the code now
+   takes a row lock. That is a defensible choice, but the log is the source of truth and is now wrong —
+   add a superseding entry describing `SELECT … FOR UPDATE` inside one transaction, and the constraint it
+   relies on (bookings must update the event row so they contend for the same lock).
+5. **Carry-over, sixth review: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany`
+   with no `where`) and still asserts `code: expect.any(String)`.
+6. **No Tester handoff for phase 2 or phase 3.** Both increments were tested by the coder, and with the new
+   one-round rule there is no later checkpoint at which the missing tester record would be noticed.
+
+**Notes:**
+1. `Date.parse` is loose: `?from=1` is accepted as 2001-01-01, and `Number("0x10")` is 16, so
+   `?minPrice=0x10` filters on 16. Harmless here, but a `z.coerce.number()` / ISO-only date check would be
+   tighter than the hand-rolled refines.
+2. An empty filter (`?name=`) is a 400 because of `min(1)`, which is defensible but untested either way.
+3. `page=0` silently becomes page 1 (fine), and `?name=a&name=b` becomes a 400 from the array value.
+4. `vitest.config.ts` now uses `pool: "threads"` with `isolate: false` on top of `maxWorkers: 1`; the test
+   report records the PID-ceiling reason. Worth one line in the phase decisions, since `isolate: false`
+   shares module state across files.
+5. `parseOrThrow` is now used by three controllers and still hand-rolls a structural zod type; a single
+   typed helper would remove the duplication.
+6. Phase 1 was never signed off and `phase-1-auth.md` is still not marked superseded; with one round per
+   phase that verdict is now historical. Decide whether phases *complete* or *supersede* and apply it.
+7. The new test-report entry has a doubled blank line and repeats the `2026-12-13 — integration` heading
+   three times; the counts themselves are right (67/10).
+
+---
+
 ### 2026-12-13 — Reviewer (phase 2 — events)
 
 **Branch:** feat/auth-login (HEAD `e695151`, range `ad0af1c..HEAD`)
