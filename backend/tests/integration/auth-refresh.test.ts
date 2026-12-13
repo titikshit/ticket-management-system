@@ -72,4 +72,27 @@ describe("POST /api/auth/refresh", () => {
     const used = await prisma.refreshToken.findMany({ where: { usedAt: { not: null } } });
     expect(used).toHaveLength(1);
   });
+
+  it("rejects an expired refresh token with 401 and rotates nothing", async () => {
+    const { refreshCookie } = await registerAndLogin();
+    const tokensBefore = await prisma.refreshToken.count();
+
+    await prisma.refreshToken.updateMany({
+      data: { expiresAt: new Date(Date.now() - 60_000) },
+    });
+
+    const response = await api().post("/api/auth/refresh").set("Cookie", refreshCookie);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: expect.any(String), message: expect.any(String) },
+    });
+    expect(response.body).not.toHaveProperty("accessToken");
+
+    const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+    expect(cookies).toBeUndefined();
+
+    const tokensAfter = await prisma.refreshToken.count();
+    expect(tokensAfter).toBe(tokensBefore);
+  });
 });
