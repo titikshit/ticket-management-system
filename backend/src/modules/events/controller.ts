@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { createEventSchema, updateEventSchema } from "./schema.js";
 import { createEvent, updateEvent, deleteEvent, listEvents } from "./service.js";
 import { AppError } from "../../lib/http-error.js";
+import { isUuid } from "../../lib/uuid.js";
 
 function parseOrThrow<T>(schema: { safeParse: (v: unknown) => { success: boolean; data?: T; error?: { issues: { message: string }[] } } }, value: unknown): T {
   const parsed = schema.safeParse(value);
@@ -24,10 +25,19 @@ export async function createEventController(req: Request, res: Response, next: N
   }
 }
 
+function requireUuidParam(value: string): string {
+  if (!isUuid(value)) {
+    throw AppError.notFound("event_not_found", "Event not found");
+  }
+
+  return value;
+}
+
 export async function updateEventController(req: Request, res: Response, next: NextFunction) {
   try {
+    const eventId = requireUuidParam(req.params.id as string);
     const input = parseOrThrow(updateEventSchema, req.body);
-    const event = await updateEvent(req.params.id as string, input);
+    const event = await updateEvent(eventId, input);
     res.status(200).json(event);
   } catch (error) {
     next(error);
@@ -36,7 +46,7 @@ export async function updateEventController(req: Request, res: Response, next: N
 
 export async function deleteEventController(req: Request, res: Response, next: NextFunction) {
   try {
-    await deleteEvent(req.params.id as string);
+    await deleteEvent(requireUuidParam(req.params.id as string));
     res.status(204).send();
   } catch (error) {
     next(error);

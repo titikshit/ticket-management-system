@@ -30,6 +30,70 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 2 — events)
+
+**Branch:** feat/auth-login (HEAD `e695151`, range `ad0af1c..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran:** `npm test` (backend) — 9 files, **53 passed, 0 failed**; `npm run lint` — clean. Also probed
+Prisma directly (no endpoint calls): a non-UUID id raises `P2007` from both `findUnique` and `updateMany`.
+
+**Fixed and verified from the previous review:**
+1. `verifyToken` pins `algorithms: ["HS256"]` and validates the payload (`sub` is a string, `role` is in
+   `{USER, ADMIN}`), so the `as JwtPayload` cast is gone.
+2. `prisma/seed.ts` exists, is idempotent, and seeds an admin plus six events including a past one and a
+   sold-out one across four categories.
+3. `docs/test-reports.md` is appended to with real counts (53/9) rather than rewritten.
+4. A Coder handoff entry exists for phase 2 — the first coder entry since the round-3 fixes.
+
+**Changes requested:**
+
+1. **The capacity edit is not the single statement D23 requires, and it races with bookings.**
+   `updateEvent` runs `confirmedTickets()` (a `SELECT SUM`) and then `prisma.event.update()` as two
+   separate statements, so a booking confirmed in between is clobbered: `seats_available` is recomputed
+   from a stale sold count. The decision log of 2026-12-12 says explicitly "one statement recomputes
+   `seats_available = capacity − SUM(confirmed tickets)`" and "no version column or lock needed". Make it
+   one statement (`UPDATE events SET capacity = $1, seats_available = $1 - (SELECT COALESCE(SUM(tickets),0)
+   FROM bookings WHERE event_id = $id AND status = 'CONFIRMED') WHERE id = $id AND $1 >= (that sum)`), or a
+   transaction holding `SELECT … FOR UPDATE` on the event row. Note also that when the race would push
+   capacity below the sold count, the DB check constraint fires and Prisma's error surfaces as a 500
+   instead of the documented 400. Test 8 inserts its booking *before* the PUT, so nothing exercises the
+   concurrency this rule exists for.
+2. **A malformed `:id` returns 500.** Measured: `prisma.event.findUnique` and `updateMany` both throw
+   `PrismaClientKnownRequestError` **P2007** ("invalid input syntax for type uuid") for `not-a-uuid`, and
+   `errorHandler` maps anything that is not an `AppError` to `internal_error`. So `PUT /api/events/not-a-uuid`
+   and `DELETE /api/events/not-a-uuid` are 500s. Validate the param as a UUID (400) or translate P2007 to
+   404, and test both verbs.
+3. **The seed commits an admin credential.** `prisma/seed.ts` hardcodes `admin@tickets.local` / `admin123`,
+   which AGENTS.md forbids ("Never commit secrets … credentials"). Read them from `SEED_ADMIN_EMAIL` /
+   `SEED_ADMIN_PASSWORD` documented in `.env.example`, and refuse to run when `NODE_ENV=production`.
+4. **`updateEvent` can patch a soft-deleted event.** The read rejects `deletedAt`, but the write has no
+   `deletedAt: null` predicate, so a delete landing between the two still gets updated. Use
+   `updateMany({ where: { id, deletedAt: null } })` and check `count` — same TOCTOU class as item 1.
+5. **`createTestAdmin` builds its email from `Date.now()`** (helpers/auth.ts) — two admins created in the
+   same millisecond collide with 409. Use `randomUUID()`, as the integration tests already do. This is the
+   fifth review in which the `Date.now()` helper pattern appears.
+6. **Carry-over, fifth review: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany`
+   with no `where`) and still asserts `code: expect.any(String)`.
+7. **No Tester handoff for phase 2.** The coder wrote tests 1–11 (its own entry says so) and there is no
+   tester entry; the phase-2 test list was written around work that already existed.
+
+**Notes:**
+1. `parseOrThrow` re-implements what the auth controllers do inline, with a hand-rolled structural zod type
+   instead of `ZodType`. One shared helper would serve all modules.
+2. Untested paths in the new schema: `PUT` with `{}` (the `refine` branch) and `GET` page 2 (needs 51 rows).
+3. `vitest.config.ts` now sets `pool: "forks"` and `maxWorkers: 1` alongside `fileParallelism: false`.
+   Harmless, but it was forced by a container PID limit — worth one line in the phase decisions.
+4. `seed.ts` reads `process.env.DATABASE_URL!` instead of the validated `env` module, and exits without
+   `$disconnect()` on failure.
+5. `serialise` drops `createdAt`/`updatedAt`; Phase 6 may want them.
+6. Phase 1 was never signed off (its verdict is still *changes requested* for test 12), and
+   `phase-1-auth.md` is not marked superseded. Decide whether phases *complete* or *supersede* each other
+   and apply it consistently.
+
+---
+
 ### 2026-12-13 — Reviewer (unit tests / phase close)
 
 **Branch:** feat/auth-login (HEAD `ad0af1c`, range `53f35a3..HEAD`)

@@ -5,6 +5,13 @@ One entry per run. Newest on top.
 ## 2026-12-13 — integration
 
 - **Command:** `npx vitest run --coverage` (backend)
+- **Result:** 54 passed, 0 failed (9 files)
+- **Coverage:** 91% statements, 93% lines
+- **Notes:** Phase 2 review fixes — capacity edit now runs under SELECT … FOR UPDATE inside one transaction, malformed ids return 404, seed reads SEED_ADMIN_* from env and refuses production, admin helper uses randomUUID.
+
+## 2026-12-13 — integration
+
+- **Command:** `npx vitest run --coverage` (backend)
 - **Result:** 53 passed, 0 failed (9 files)
 - **Coverage:** 91% statements, 93% lines
 - **Notes:** Phase 2 events CRUD — create/update/delete/list, upper-cased codes, capacity edits that keep sold tickets, soft delete with bookings intact. Middleware test updated to expect 200.

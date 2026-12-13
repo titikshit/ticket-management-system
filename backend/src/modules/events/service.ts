@@ -61,8 +61,11 @@ export async function createEvent(input: CreateEventInput) {
   }
 }
 
-async function confirmedTickets(eventId: string): Promise<number> {
-  const result = await prisma.booking.aggregate({
+async function confirmedTickets(
+  client: Prisma.TransactionClient,
+  eventId: string,
+): Promise<number> {
+  const result = await client.booking.aggregate({
     where: { eventId, status: "CONFIRMED" },
     _sum: { tickets: true },
   });
@@ -71,12 +74,6 @@ async function confirmedTickets(eventId: string): Promise<number> {
 }
 
 export async function updateEvent(eventId: string, input: UpdateEventInput) {
-  const existing = await prisma.event.findUnique({ where: { id: eventId } });
-
-  if (!existing || existing.deletedAt) {
-    throw AppError.notFound("event_not_found", "Event not found");
-  }
-
   const data: Prisma.EventUpdateInput = {};
 
   if (input.code !== undefined) data.code = normaliseCode(input.code);
@@ -86,24 +83,43 @@ export async function updateEvent(eventId: string, input: UpdateEventInput) {
   if (input.startsAt !== undefined) data.startsAt = input.startsAt;
   if (input.price !== undefined) data.price = input.price;
 
-  if (input.capacity !== undefined) {
-    const sold = await confirmedTickets(eventId);
-    const available = input.capacity - sold;
-
-    if (available < 0) {
-      throw AppError.badRequest(
-        "capacity_below_sold",
-        `Capacity cannot be below ${sold} sold tickets`,
-      );
-    }
-
-    data.capacity = input.capacity;
-    data.seatsAvailable = available;
-  }
-
   try {
-    const event = await prisma.event.update({ where: { id: eventId }, data });
-    return serialise(event);
+    return await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM events WHERE id = ${eventId}::uuid AND deleted_at IS NULL FOR UPDATE
+      `;
+
+      if (locked.length === 0) {
+        throw AppError.notFound("event_not_found", "Event not found");
+      }
+
+      if (input.capacity !== undefined) {
+        const sold = await confirmedTickets(tx, eventId);
+        const available = input.capacity - sold;
+
+        if (available < 0) {
+          throw AppError.badRequest(
+            "capacity_below_sold",
+            `Capacity cannot be below ${sold} sold tickets`,
+          );
+        }
+
+        data.capacity = input.capacity;
+        data.seatsAvailable = available;
+      }
+
+      const updated = await tx.event.updateMany({
+        where: { id: eventId, deletedAt: null },
+        data,
+      });
+
+      if (updated.count === 0) {
+        throw AppError.notFound("event_not_found", "Event not found");
+      }
+
+      const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
+      return serialise(event);
+    });
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw AppError.conflict("code_taken", "An event with this code already exists");

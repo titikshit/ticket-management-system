@@ -1,5 +1,6 @@
 import { app } from "../../src/app.js";
 import request from "supertest";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../src/lib/prisma.js";
 import { hashPassword } from "../../src/lib/password.js";
 import { signToken } from "../../src/lib/jwt.js";
@@ -30,7 +31,7 @@ export async function createTestUser(
 export async function createTestAdmin(
   overrides: Partial<{ email: string; name: string }> = {},
 ): Promise<{ id: string; accessToken: string }> {
-  const email = overrides.email ?? `admin-${Date.now()}@example.com`;
+  const email = overrides.email ?? `admin-${randomUUID()}@example.com`;
 
   const user = await prisma.user.create({
     data: {

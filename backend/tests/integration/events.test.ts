@@ -257,3 +257,23 @@ describe("GET /api/events", () => {
     ]);
   });
 });
+
+describe("event id validation", () => {
+  it("returns 404 instead of 500 for a malformed id", async () => {
+    const { accessToken } = await createTestAdmin();
+
+    const put = await api()
+      .put("/api/events/not-a-uuid")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ name: "Nope" });
+
+    const del = await api()
+      .delete("/api/events/not-a-uuid")
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    expect(put.status).toBe(404);
+    expect(put.body.error.code).toBe("event_not_found");
+    expect(del.status).toBe(404);
+    expect(del.body.error.code).toBe("event_not_found");
+  });
+});
