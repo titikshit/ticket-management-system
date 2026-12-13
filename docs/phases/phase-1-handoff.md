@@ -30,6 +30,67 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 5 — cancel/add-seats, single round)
+
+**Branch:** feat/auth-login (HEAD `33ea656`, range `59c5218..HEAD`)
+
+**Verdict:** changes requested — single review round for the phase; there is no re-check.
+
+**Ran:** `npm test` (backend) — 12 files, **95 passed, 0 failed**; `npm run lint` — clean.
+
+**Phase-4 fixes verified:** the partial-capacity race is now tested (10 simultaneous one-seat requests on a
+five-seat event ⇒ 5 × 201, 5 × 409, seats 0, five rows); booking ownership is asserted against the caller
+and a second user's bookings are shown to be empty; one `now` is shared between the SQL guard and the
+failure classification; the book route lives on `eventsRouter` at `/:id/book` and the bookings router is
+mounted at `/api/bookings`.
+
+**Phase-5 verified:**
+1. `GET /api/bookings/me` is scoped to the caller, newest first, with event details, and never returns
+   `userId` (asserted).
+2. `cancelBooking` locks the **event** row first, then re-reads the booking under that lock, checks owner
+   (403), `startsAt` (400), claims with `updateMany({ status: CONFIRMED })` (409 `already_cancelled`) and
+   restores seats in the same transaction — the same lock order as `book`, so the pair cannot deadlock.
+3. The double-cancel race is real: two simultaneous cancels ⇒ one 200, one 409, seats restored once.
+4. `add-seats` increments `capacity` and `seatsAvailable` in one statement (D35 invariant preserved) and
+   404s on unknown/soft-deleted events; non-admin 403; `0`/`-1`/`1.5`/`"5"`/`null` all 400.
+5. `capacity = seatsAvailable + confirmed tickets` is asserted after every seat-changing operation.
+
+**Changes requested:**
+
+1. **`add-seats` has no upper bound.** `addSeatsSchema` only enforces `min(1)`, so `{"seats": 3000000000}`
+   overflows `capacity`/`seats_available` (int4) and Prisma's error surfaces as a 500 instead of a 400.
+   Add a `.max(...)` and a boundary test, and consider the same for repeated increments.
+2. **The `add-seats` response is read outside the write.** `updateMany` then a separate
+   `findUniqueOrThrow` means a booking that lands between them makes the 200 body report seats that no
+   longer exist. Return the updated row from the statement (`UPDATE … RETURNING`) or wrap both in a
+   transaction.
+3. **The 401 path is untested for two of the three new routes.** Phase-5 test 12 says "unauthenticated
+   calls → 401"; only `add-seats` has it. Add `GET /api/bookings/me` and `POST /api/bookings/:id/cancel`
+   without a token.
+4. **The supersession chain is broken.** `phase-2-events.md` → `phase-3-search.md` → `phase-4-booking.md`
+   are marked, but `phase-4-booking.md` has no `Superseded by phase-5-cancel.` and `phase-1-auth.md` still
+   has none. AGENTS.md asks for the marker on the old phase.
+5. **Carry-over, eighth review: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany`
+   with no `where`) and still asserts `code: expect.any(String)`.
+6. **No Tester or Coder handoff for phases 3, 4 or 5.** The last role entry in this file is
+   "Coder (Phase 2, option C)".
+
+**Notes:**
+1. Cancelling someone else's booking returns 403, which confirms the booking id exists to any
+   authenticated user. The phase file mandates 403, so this is recorded, not requested.
+2. `bookings/me` orders by `bookedAt` alone; two bookings written in the same millisecond tie and the
+   "newest first" assertion could flake. Add `id` as a tiebreaker.
+3. `events/routes.ts` now imports `bookTicketsController` and `addSeatsController` from the bookings
+   module, so events depends on bookings. A bookings-owned router mounted at `/api/events` would keep the
+   module boundary in one direction.
+4. Cancel restores seats on a soft-deleted event (harmless, but nothing tests or documents it).
+5. `add-seats` on an already-started event is allowed; the phase file is silent, so it is recorded here as
+   a deliberate gap.
+6. `cancelBooking` reads the booking twice — before the lock and again after — and the second read is what
+   makes the guard correct. Worth keeping in mind if it is ever "simplified".
+
+---
+
 ### 2026-12-13 — Reviewer (phase 4 — booking, single round)
 
 **Branch:** feat/auth-login (HEAD `59c5218`, range `4e56659..HEAD`)

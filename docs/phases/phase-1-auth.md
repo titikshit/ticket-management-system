@@ -1,5 +1,7 @@
 # Phase 1 — Auth
 
+Superseded by phase-2-events.
+
 Supersedes: Phase 0 (scaffold — auth endpoints add routes and middleware to the shell).
 
 ## Goal

@@ -1,5 +1,7 @@
 # Phase 4 — Booking
 
+Superseded by phase-5-cancel.
+
 ## Goal
 
 An authenticated user can book tickets. Seats are decremented atomically so simultaneous requests can
