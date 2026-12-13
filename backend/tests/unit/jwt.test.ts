@@ -49,4 +49,26 @@ describe("verifyToken", () => {
 
     expect(() => verifyToken(expired)).toThrow();
   });
+
+  it("rejects a token whose payload was replaced", () => {
+    const sub = randomUUID();
+    const token = signToken({ sub, role: "USER" });
+    const [header, , signature] = token.split(".");
+
+    const forgedPayload = Buffer.from(
+      JSON.stringify({ sub, role: "ADMIN", iat: Math.floor(Date.now() / 1000) }),
+    ).toString("base64url");
+    const forged = `${header}.${forgedPayload}.${signature}`;
+
+    expect(forged).not.toBe(token);
+    expect(() => verifyToken(forged)).toThrow();
+  });
+
+  it("rejects a token signed with another secret", () => {
+    const forged = jwt.sign({ sub: randomUUID(), role: "ADMIN" }, "another-secret", {
+      expiresIn: "15m",
+    });
+
+    expect(() => verifyToken(forged)).toThrow();
+  });
 });
