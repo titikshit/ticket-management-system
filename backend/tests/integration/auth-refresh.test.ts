@@ -1,0 +1,75 @@
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { api } from "../helpers/client.js";
+import { prisma } from "../../src/lib/prisma.js";
+import { truncateTables } from "../helpers/db.js";
+
+const password = "correct-horse-battery";
+
+beforeEach(async () => {
+  await truncateTables();
+});
+
+function cookiePair(setCookie?: string): string {
+  const pair = setCookie?.split(";")[0]?.trim();
+  if (!pair) throw new Error("expected a refresh cookie");
+
+  return pair;
+}
+
+function cookieValue(setCookie?: string): string {
+  return cookiePair(setCookie).slice(cookiePair(setCookie).indexOf("=") + 1);
+}
+
+async function registerAndLogin() {
+  const payload = {
+    email: `ada-${randomUUID()}@example.com`,
+    password,
+    name: "Ada Lovelace",
+  };
+
+  const register = await api().post("/api/auth/register").send(payload);
+  expect(register.status).toBe(201);
+
+  const login = await api()
+    .post("/api/auth/login")
+    .send({ email: payload.email, password });
+  expect(login.status).toBe(200);
+
+  const cookies = login.headers["set-cookie"] as unknown as string[];
+  const refreshCookie = cookies.find((cookie) => /^refresh/i.test(cookie));
+
+  return {
+    refreshCookie: cookiePair(refreshCookie),
+    refreshValue: cookieValue(refreshCookie),
+  };
+}
+
+describe("POST /api/auth/refresh", () => {
+  it("returns a new access token and rotates the refresh cookie", async () => {
+    const { refreshCookie, refreshValue } = await registerAndLogin();
+    const tokensBefore = await prisma.refreshToken.count();
+
+    const response = await api().post("/api/auth/refresh").set("Cookie", refreshCookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body.accessToken).toEqual(expect.any(String));
+    expect(response.body.accessToken.length).toBeGreaterThan(0);
+    expect(response.body).not.toHaveProperty("user");
+
+    const cookies = response.headers["set-cookie"] as unknown as string[];
+    expect(cookies).toBeDefined();
+
+    const rotatedCookie = cookies.find((cookie) => /^refresh/i.test(cookie));
+    expect(rotatedCookie).toBeDefined();
+    expect(rotatedCookie).toMatch(/HttpOnly/i);
+    expect(rotatedCookie).toMatch(/SameSite=Strict/i);
+    expect(cookieValue(rotatedCookie)).not.toBe(refreshValue);
+
+    const tokensAfter = await prisma.refreshToken.count();
+    expect(tokensAfter).toBe(tokensBefore + 1);
+
+    const used = await prisma.refreshToken.findMany({ where: { usedAt: { not: null } } });
+    expect(used).toHaveLength(1);
+  });
+});
