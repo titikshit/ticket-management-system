@@ -82,6 +82,7 @@ export async function listMyBookings(userId: string) {
       name: booking.event.name,
       venue: booking.event.venue,
       startsAt: booking.event.startsAt,
+      photoUrl: booking.event.photoUrl,
     },
   }));
 }

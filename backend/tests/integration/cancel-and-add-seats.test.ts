@@ -288,6 +288,24 @@ describe("POST /api/events/:id/add-seats", () => {
     expect(await invariantHolds(event.id)).toBe(true);
   });
 
+  it("rejects a seat addition that would exceed the capacity ceiling", async () => {
+    const { accessToken: adminToken } = await createTestAdmin();
+    const event = await seedEvent(adminToken, { capacity: 100_000_000 });
+    expect(event.capacity).toBe(100_000_000);
+
+    const response = await api()
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 1 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("capacity_overflow");
+
+    const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(stored.capacity).toBe(100_000_000);
+    expect(await invariantHolds(event.id)).toBe(true);
+  });
+
   it("requires authentication", async () => {
     const { accessToken: adminToken } = await createTestAdmin();
     const { accessToken } = await createTestUser();

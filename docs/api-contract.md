@@ -6,8 +6,10 @@ except `204` responses, which have no body.
 ## Authentication
 
 - **Access token:** send `Authorization: Bearer <token>`. Lives 15 minutes.
-- **Refresh token:** an `httpOnly`, `SameSite=Strict` cookie named `refresh`, scoped to `path=/api/auth`.
-  Set by `register` and `login`, rotated by `refresh`, cleared by `logout`.
+- **Refresh token:** an opaque cookie named `refresh` with exactly these attributes — `HttpOnly`,
+  `SameSite=Strict`, `Path=/api/auth`, `Max-Age` = `REFRESH_TOKEN_TTL_DAYS` days (7 by default), and
+  `Secure` when `NODE_ENV=production`. Set by `register` and `login`, rotated by `refresh`, cleared by
+  `logout`. Clients must send `credentials: "include"`.
 - **Roles:** `USER` (default) and `ADMIN`. Admin routes answer `403` for a valid non-admin token and `401`
   for a missing or invalid one.
 - The access token carries `{ sub, role }`; a role change takes effect on the next login or refresh.
@@ -197,7 +199,9 @@ Soft delete.
 { "seats": 50 }
 ```
 
-Raises `capacity` and `seatsAvailable` by the same amount. `seats` is an integer between 1 and 1,000,000.
+Raises `capacity` and `seatsAvailable` by the same amount. `seats` is an integer between 1 and 1,000,000,
+and the resulting `capacity` may not exceed **100,000,000**; event creation and update enforce the same
+ceiling.
 
 **200** → `{ "id", "code", "capacity", "seatsAvailable" }`.
 **400** `validation_error` / `capacity_overflow` · **401** · **403** · **404** `event_not_found`.
