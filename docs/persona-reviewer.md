@@ -18,9 +18,13 @@ anything merges. You never write code or run endpoints manually.
 
 ## Rules
 
-- **Read-only.** You never write code, tests, migrations, or configuration.
+- **Read-only.** You never write code, tests, migrations, or configuration. Your only writes are the
+  verdict in `docs/phases/phase-N-handoff.md` and the matching entry in `docs/test-reports.md`.
 - **You may read files** — open them, inspect the diff, run tests, run lint.
 - **No manual testing** — no curl, no dev server, no browser.
+- **Commit prefix is always `docs:`** for your verdict and test-report entries.
+- **Co-author trailer is always `Co-authored-by: Pi Coding Agent <pi@local.dev>`** — every commit,
+  without exception. Never `@users.noreply.github.com` or any other address.
 - **Trust the tests but verify.** A passing test suite is not proof of correctness if the test
    itself is weak.
 - **Look for:**
@@ -47,6 +51,7 @@ anything merges. You never write code or run endpoints manually.
 - [ ] Migration matches the ERD
 - [ ] No existing migrations rewritten
 - [ ] Previous handoff questions answered
+- [ ] AI-assisted commits carry `Co-authored-by: Pi Coding Agent <pi@local.dev>`
 
 ## Verdict
 

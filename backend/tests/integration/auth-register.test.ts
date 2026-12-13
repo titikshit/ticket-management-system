@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { api } from "../helpers/client.js";
 import { prisma } from "../../src/lib/prisma.js";
+import { truncateTables } from "../helpers/db.js";
+
+beforeEach(async () => {
+  await truncateTables();
+});
 
 function makePayload(overrides: Partial<{ email: string; password: string; name: string }> = {}) {
   return {

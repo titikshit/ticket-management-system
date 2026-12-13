@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { api } from "../helpers/client.js";
 import { prisma } from "../../src/lib/prisma.js";
+import { truncateTables } from "../helpers/db.js";
 
 const password = "correct-horse-battery";
+
+beforeEach(async () => {
+  await truncateTables();
+});
 
 async function registerUser() {
   const payload = {

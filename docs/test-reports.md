@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 79% statements, 81% lines
-- **Notes:** 13/13 green. Tests 9–12 added: malformed emails (4 variants) and short password. Zod handles all. Coverage steady.
+- **Notes:** 14/14 green. Login endpoint implemented (test 7). Truncation added to both register and login tests via beforeEach.
 
 ## 2026-12-13 — integration
 
