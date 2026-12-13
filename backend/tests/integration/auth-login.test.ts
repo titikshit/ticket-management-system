@@ -113,4 +113,21 @@ describe("POST /api/auth/login", () => {
     const cookies = unknownEmail.headers["set-cookie"] as unknown as string[] | undefined;
     expect(cookies).toBeUndefined();
   });
+
+  it("returns a user object with exactly id, email, name and role", async () => {
+    const { payload, user } = await registerUser();
+
+    const response = await api()
+      .post("/api/auth/login")
+      .send({ email: payload.email, password });
+
+    expect(response.status).toBe(200);
+    expect(Object.keys(response.body.user).sort()).toEqual(["email", "id", "name", "role"]);
+    expect(response.body.user).toEqual({
+      id: user.id,
+      email: payload.email,
+      name: payload.name,
+      role: expect.any(String),
+    });
+  });
 });
