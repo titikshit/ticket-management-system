@@ -119,4 +119,35 @@ describe("POST /api/auth/register", () => {
       expect(created).toBeNull();
     },
   );
+
+  it.each(["", "a", "1234567"])(
+    "rejects the short password %j with 400 and creates no user",
+    async (password) => {
+      const payload = makePayload({ password });
+
+      const response = await api().post("/api/auth/register").send(payload);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: { code: expect.any(String), message: expect.any(String) },
+      });
+      expect(response.body).not.toHaveProperty("user");
+      expect(response.body).not.toHaveProperty("accessToken");
+
+      const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+      expect(cookies).toBeUndefined();
+
+      const created = await prisma.user.findUnique({ where: { email: payload.email } });
+      expect(created).toBeNull();
+    },
+  );
+
+  it("accepts a password of exactly 8 characters", async () => {
+    const payload = makePayload({ password: "12345678" });
+
+    const response = await api().post("/api/auth/register").send(payload);
+
+    expect(response.status).toBe(201);
+    expect(response.body.accessToken).toEqual(expect.any(String));
+  });
 });
