@@ -13,8 +13,8 @@ One entry per run. Newest on top.
 
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
-- **Coverage:** 85% statements, 87% lines
-- **Notes:** 20/20 green. Test 13 (replay → family revoked) implemented. Fixed revokedAt check in refreshSession.
+- **Coverage:** 89% statements, 91% lines
+- **Notes:** 21/21 green. Register (6 tests), login (4), refresh (4), health (1). Logout and middleware/unit tests still to come.
 
 ## 2026-12-13 — integration
 
