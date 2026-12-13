@@ -100,7 +100,7 @@ export async function refreshSession(refreshTokenValue: string) {
 
   const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
 
-  if (!stored || stored.expiresAt < new Date()) {
+  if (!stored || stored.expiresAt < new Date() || stored.revokedAt) {
     throw AppError.unauthorized("invalid_token", "Invalid or expired refresh token");
   }
 
