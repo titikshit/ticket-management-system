@@ -387,3 +387,26 @@ cookie. No new code needed: the P2002 catch from the reviewer's first round alre
 - [x] `docs/test-reports.md` updated
 - [x] No secrets committed
 - [x] Handoff written before passing
+
+---
+
+### 2026-12-13 — Coder (round 3 — fixes)
+
+**Branch:** chore/phase-1-auth
+
+**Status:** done
+
+**Summary:**
+All round-3 reviewer items addressed:
+1. Case-insensitivity test added (mixed-case email → lower-cased, variant → 409) — green immediately
+2. Check constraints added to migration SQL (price > 0, capacity >= seats, tickets >= 1, cancelled_at ↔ status)
+3. registerUser wrapped in $transaction (user + refresh token insert atomic)
+4. TokenUser removed from types/auth.ts, requireAdmin returns 401 (not 403) when no user
+5. 801f960 retitled from feat: to test:
+6. 4/4 tests pass, lint clean
+
+**Checklist:**
+- [x] Tests pass / lint clean (4/4)
+- [x] `docs/test-reports.md` updated
+- [x] No secrets committed
+- [x] Handoff written before passing
