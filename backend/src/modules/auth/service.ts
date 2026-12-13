@@ -143,6 +143,21 @@ export async function refreshSession(refreshTokenValue: string) {
   return { accessToken: result.accessToken, refreshToken: result.refreshToken };
 }
 
+export async function logoutSession(refreshTokenValue: string) {
+  const tokenHash = hashToken(refreshTokenValue);
+
+  const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
+
+  if (!stored || stored.usedAt || stored.revokedAt) {
+    return;
+  }
+
+  await prisma.refreshToken.update({
+    where: { id: stored.id },
+    data: { usedAt: new Date() },
+  });
+}
+
 export function getRefreshCookieMaxAge(): number {
   return REFRESH_TTL_MS;
 }
