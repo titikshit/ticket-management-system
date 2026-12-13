@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 85% statements, 87% lines
-- **Notes:** 16/16 green. Test 9 (unknown email → 401) added. Dummy hash makes it indistinguishable from wrong password.
+- **Notes:** 18/18 green. Test 11 — refresh rotation implemented (new access token, rotated cookie, old token marked used).
 
 ## 2026-12-13 — integration
 

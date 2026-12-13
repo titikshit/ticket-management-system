@@ -95,6 +95,54 @@ export async function loginUser(input: LoginInput) {
   };
 }
 
+export async function refreshSession(refreshTokenValue: string) {
+  const tokenHash = hashToken(refreshTokenValue);
+
+  const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
+
+  if (!stored || stored.expiresAt < new Date()) {
+    throw AppError.unauthorized("invalid_token", "Invalid or expired refresh token");
+  }
+
+  if (stored.usedAt) {
+    await prisma.refreshToken.updateMany({
+      where: { familyId: stored.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    throw AppError.unauthorized("token_revoked", "Refresh token has been revoked");
+  }
+
+  const [newToken] = await prisma.$transaction(async (tx) => {
+    await tx.refreshToken.update({
+      where: { id: stored.id },
+      data: { usedAt: new Date() },
+    });
+
+    const token = generateRefreshToken();
+    const newHash = hashToken(token);
+
+    await tx.refreshToken.create({
+      data: {
+        userId: stored.userId,
+        tokenHash: newHash,
+        familyId: stored.familyId,
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      },
+    });
+
+    return [token];
+  });
+
+  const user = await prisma.user.findUnique({ where: { id: stored.userId } });
+  if (!user) {
+    throw AppError.unauthorized("invalid_token", "User not found");
+  }
+
+  const accessToken = signToken({ sub: user.id, role: user.role });
+
+  return { accessToken, refreshToken: newToken };
+}
+
 export function getRefreshCookieMaxAge(): number {
   return REFRESH_TTL_MS;
 }

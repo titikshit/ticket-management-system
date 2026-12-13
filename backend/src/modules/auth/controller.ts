@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { registerSchema, loginSchema } from "./schema.js";
-import { registerUser, loginUser, getRefreshCookieMaxAge } from "./service.js";
+import { registerUser, loginUser, refreshSession, getRefreshCookieMaxAge } from "./service.js";
 import { AppError } from "../../lib/http-error.js";
 import { env } from "../../config/env.js";
 
@@ -45,6 +45,23 @@ export async function loginController(req: Request, res: Response, next: NextFun
 
     setRefreshCookie(res, result.refreshToken);
     res.status(200).json({ user: result.user, accessToken: result.accessToken });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function refreshController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const cookie = req.cookies?.refresh;
+
+    if (!cookie) {
+      throw AppError.unauthorized("missing_token", "Refresh cookie required");
+    }
+
+    const result = await refreshSession(cookie);
+
+    setRefreshCookie(res, result.refreshToken);
+    res.status(200).json({ accessToken: result.accessToken });
   } catch (error) {
     next(error);
   }
