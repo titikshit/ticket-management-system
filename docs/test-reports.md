@@ -7,7 +7,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, TOCTOU fix + review items)
 - **Result:** 21 passed, 0 failed
 - **Coverage:** 88% statements, 90% lines
-- **Notes:** Tests 17–20 — all middleware tests pass (auth guards, malformed tokens, admin check, no token before admin). 31/31 green.
+- **Notes:** Middleware stubs return 501. Express augmentation added. Cookie options hoisted. Positive path test added. 32/32 green.
 
 ## 2026-12-13 — integration
 

@@ -4,24 +4,19 @@ import { registerUser, loginUser, refreshSession, logoutSession, getRefreshCooki
 import { AppError } from "../../lib/http-error.js";
 import { env } from "../../config/env.js";
 
+const REFRESH_COOKIE_OPTIONS = {
+  httpOnly: true as const,
+  sameSite: "strict" as const,
+  secure: env.NODE_ENV === "production",
+  path: "/api/auth",
+};
+
 function setRefreshCookie(res: Response, token: string): void {
-  res.cookie("refresh", token, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: env.NODE_ENV === "production",
-    path: "/api/auth",
-    maxAge: getRefreshCookieMaxAge(),
-  });
+  res.cookie("refresh", token, { ...REFRESH_COOKIE_OPTIONS, maxAge: getRefreshCookieMaxAge() });
 }
 
 function clearRefreshCookie(res: Response): void {
-  res.cookie("refresh", "", {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: env.NODE_ENV === "production",
-    path: "/api/auth",
-    maxAge: 0,
-  });
+  res.cookie("refresh", "", { ...REFRESH_COOKIE_OPTIONS, maxAge: 0 });
 }
 
 export async function registerController(req: Request, res: Response, next: NextFunction) {
