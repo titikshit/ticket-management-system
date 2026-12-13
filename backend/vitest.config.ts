@@ -6,6 +6,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
     fileParallelism: false,
-    reporters: ["default"],
+    maxWorkers: 1,
+    pool: "forks",
   },
 });

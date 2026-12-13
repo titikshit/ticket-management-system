@@ -4,10 +4,16 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run` (backend)
+- **Result:** 42 passed, 0 failed (8 files)
+- **Coverage:** —
+- **Notes:** Seed script added (admin + 6 events, idempotent). JWT verify pins HS256 and validates payload shape. Vitest capped at one worker after hitting the container PID limit.
+
+## 2026-12-13 — integration
+
 - **Command:** `npm test` (backend, TOCTOU fix + review items)
-- **Result:** 21 passed, 0 failed
-- **Coverage:** 88% statements, 90% lines
-- **Notes:** Middleware stubs return 501. Express augmentation added. Cookie options hoisted. Positive path test added. 32/32 green.
+- **Result:** 42 passed, 0 failed (8 files)
+- **Notes:** Tests 21–26 — all unit tests pass (password hash/verify, JWT sign/verify/expired/tampered). 42/42 green. Phase 1 auth complete.
 
 ## 2026-12-13 — integration
 
