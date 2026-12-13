@@ -70,4 +70,26 @@ describe("POST /api/auth/login", () => {
     const tokenCount = await prisma.refreshToken.count();
     expect(tokenCount).toBe(2);
   });
+
+  it("rejects a wrong password with 401 and issues no token", async () => {
+    const { payload } = await registerUser();
+
+    const response = await api()
+      .post("/api/auth/login")
+      .send({ email: payload.email, password: "wrong-horse-battery" });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: "invalid_credentials", message: expect.any(String) },
+    });
+    expect(response.body.error.message.length).toBeGreaterThan(0);
+    expect(response.body).not.toHaveProperty("user");
+    expect(response.body).not.toHaveProperty("accessToken");
+
+    const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+    expect(cookies).toBeUndefined();
+
+    const tokenCount = await prisma.refreshToken.count();
+    expect(tokenCount).toBe(1);
+  });
 });
