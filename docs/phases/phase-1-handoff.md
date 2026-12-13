@@ -30,6 +30,64 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (logout increment)
+
+**Branch:** feat/auth-login (HEAD `22a084b`, range `7b11010..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran:** `npm test` (backend) — 5 files, **23 passed, 0 failed**; `npm run lint` — clean, 0 warnings
+(the `coverage/**` ignore took effect). Frontend untouched.
+
+**Fixed and verified:**
+1. **TOCTOU replay race closed.** The claim is now conditional
+   (`updateMany({ where: { id, usedAt: null } })`), and `count === 0` revokes the family *inside* the same
+   transaction before throwing, so the revocation is committed rather than rolled back.
+2. `issueRefreshToken(client, userId, familyId?)` — rotation reuses the helper instead of a third copy.
+3. `include: { user: true }` removes the second query and the unreachable `User not found` branch.
+4. `coverage/**` added to the ESLint ignores; lint is silent again.
+5. The vacuous login comparison is fixed — `auth-login.test.ts` now extracts the `refresh=…` value, so
+   the value-to-value comparison means something.
+6. `docs/test-reports.md` is appended to again instead of being rewritten.
+7. Logout: 204 with an empty body, cookie cleared with `Max-Age=0`, token marked used, row count
+   unchanged, and a later refresh with the logged-out cookie gets 401 — all asserted.
+
+**Changes requested:**
+
+1. **The TOCTOU fix has no test.** `auth-refresh.test.ts` is unchanged since `7b11010`, so nothing proves
+   the race is gone — the sequential replay test passed *before* the fix too. Add the concurrent case:
+   two `refresh` calls with the same cookie via `Promise.all` ⇒ exactly one 200, one 401, and every row
+   in the family revoked. Without it the conditional `updateMany` can regress silently.
+2. **Cookie options are now copied three times.** `logoutController` inlines the full options block
+   instead of reusing a helper; round-3 item 3 asked for the `setRefreshCookie` / `clearRefreshCookie`
+   pair precisely so the flags (`httpOnly`, `sameSite`, `secure`, `path`) cannot drift. Extract
+   `clearRefreshCookie(res)` (ideally `res.clearCookie("refresh", { …same flags… })`) and call it.
+3. **Logout does not revoke the family.** It marks one row used, and the guard `if (stored.usedAt) return`
+   means a logout that races a refresh quietly leaves the freshly minted token alive. Revoke
+   `familyId` on logout like the replay path does — that is what the family column exists for.
+4. **`auth-refresh.test.ts` test 12 still expires every row** (`updateMany` with no `where`) and asserts
+   `code: expect.any(String)`. Target the token under test and assert the real code. Carry-over from the
+   last review, still open.
+5. **The new test-report entry has wrong numbers.** It says `Result: 21 passed` and `Notes: 22/22 green`
+   for a suite that is now 5 files / 23 tests. Record one real pair of counts.
+6. **Still no Tester or Coder handoff** — neither the refresh fixes nor the logout endpoint has an entry
+   in this file. Every role entry above the round-3 fixes is mine, and the last three increments have had
+   no tester or coder record at all.
+
+**Notes:**
+1. The access token survives logout (stateless JWT, 15 min). Fine for this phase, but Phase 6's
+   `RequireAuth` must not treat a cleared cookie as "still logged in".
+2. `refresh_tokens` rows are never pruned — every login and every rotation adds one forever. A cleanup
+   task (or `expiresAt` sweep) is needed before this ships.
+3. The replay path returns `token_revoked` while replaying an *already revoked* token returns
+   `invalid_token` — same situation, two codes. Pick one.
+4. `logoutSession` reads then writes (`findUnique` + `update`); a single conditional
+   `updateMany({ where: { tokenHash, usedAt: null, revokedAt: null } })` is both shorter and race-free.
+5. Logout of an expired token still marks it used — harmless, just not obviously intended.
+6. `auth-refresh.test.ts` `cookieValue()` calls `cookiePair()` twice for one value; cosmetic.
+
+---
+
 ### 2026-12-13 — Reviewer (refresh increment)
 
 **Branch:** feat/auth-login (HEAD `7b11010`, range `787ed71..HEAD`)

@@ -148,13 +148,11 @@ export async function logoutSession(refreshTokenValue: string) {
 
   const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
 
-  if (!stored || stored.usedAt || stored.revokedAt) {
-    return;
-  }
+  if (!stored) return;
 
-  await prisma.refreshToken.update({
-    where: { id: stored.id },
-    data: { usedAt: new Date() },
+  await prisma.refreshToken.updateMany({
+    where: { familyId: stored.familyId, revokedAt: null },
+    data: { revokedAt: new Date(), usedAt: new Date() },
   });
 }
 

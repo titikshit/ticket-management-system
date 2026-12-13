@@ -14,6 +14,16 @@ function setRefreshCookie(res: Response, token: string): void {
   });
 }
 
+function clearRefreshCookie(res: Response): void {
+  res.cookie("refresh", "", {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: env.NODE_ENV === "production",
+    path: "/api/auth",
+    maxAge: 0,
+  });
+}
+
 export async function registerController(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = registerSchema.safeParse(req.body);
@@ -75,16 +85,8 @@ export async function logoutController(req: Request, res: Response, next: NextFu
       await logoutSession(cookie);
     }
 
-    res
-      .cookie("refresh", "", {
-        httpOnly: true,
-        sameSite: "strict",
-        secure: env.NODE_ENV === "production",
-        path: "/api/auth",
-        maxAge: 0,
-      })
-      .status(204)
-      .send();
+    clearRefreshCookie(res);
+    res.status(204).send();
   } catch (error) {
     next(error);
   }
