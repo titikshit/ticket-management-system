@@ -1,14 +1,16 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/require-auth.js";
 import { requireAdmin } from "../../middleware/require-admin.js";
-import { AppError } from "../../lib/http-error.js";
+import {
+  createEventController,
+  updateEventController,
+  deleteEventController,
+  listEventsController,
+} from "./controller.js";
 
 export const eventsRouter = Router();
 
-eventsRouter.get("/", requireAuth, (_req, _res, next) => {
-  next(AppError.notImplemented("not_implemented", "Events listing not yet implemented"));
-});
-
-eventsRouter.post("/", requireAuth, requireAdmin, (_req, _res, next) => {
-  next(AppError.notImplemented("not_implemented", "Event creation not yet implemented"));
-});
+eventsRouter.get("/", requireAuth, listEventsController);
+eventsRouter.post("/", requireAuth, requireAdmin, createEventController);
+eventsRouter.put("/:id", requireAuth, requireAdmin, updateEventController);
+eventsRouter.delete("/:id", requireAuth, requireAdmin, deleteEventController);

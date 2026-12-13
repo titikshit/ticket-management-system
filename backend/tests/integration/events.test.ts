@@ -1,0 +1,259 @@
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { api } from "../helpers/client.js";
+import { createTestAdmin, createTestUser } from "../helpers/auth.js";
+import { truncateTables } from "../helpers/db.js";
+import { prisma } from "../../src/lib/prisma.js";
+
+beforeEach(async () => {
+  await truncateTables();
+});
+
+function futureDate(daysFromNow = 30): string {
+  return new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function eventPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    code: `evt-${randomUUID().slice(0, 8)}`,
+    name: "Arijit Live",
+    venue: "National Stadium",
+    category: "concert",
+    startsAt: futureDate(),
+    price: 49.99,
+    capacity: 100,
+    ...overrides,
+  };
+}
+
+async function createEventAsAdmin(token: string, overrides: Record<string, unknown> = {}) {
+  const response = await api()
+    .post("/api/events")
+    .set("Authorization", `Bearer ${token}`)
+    .send(eventPayload(overrides));
+
+  return response;
+}
+
+describe("POST /api/events", () => {
+  it("creates an event for an admin", async () => {
+    const { accessToken } = await createTestAdmin();
+
+    const response = await createEventAsAdmin(accessToken, { code: "conc-001" });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      code: "CONC-001",
+      name: "Arijit Live",
+      capacity: 100,
+      seatsAvailable: 100,
+    });
+    expect(response.body.id).toEqual(expect.any(String));
+    expect(response.body.price).toBeCloseTo(49.99);
+  });
+
+  it("rejects a non-admin with 403", async () => {
+    const { accessToken } = await createTestUser();
+
+    const response = await createEventAsAdmin(accessToken);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe("forbidden");
+  });
+
+  it("rejects a duplicate code, including case variants", async () => {
+    const { accessToken } = await createTestAdmin();
+
+    const first = await createEventAsAdmin(accessToken, { code: "dupe-01" });
+    expect(first.status).toBe(201);
+
+    const sameCode = await createEventAsAdmin(accessToken, { code: "DUPE-01" });
+
+    expect(sameCode.status).toBe(409);
+    expect(sameCode.body.error.code).toBe("code_taken");
+  });
+
+  it("rejects invalid payloads with 400", async () => {
+    const { accessToken } = await createTestAdmin();
+
+    const cases = [
+      { price: 0 },
+      { price: -5 },
+      { capacity: 0 },
+      { capacity: -1 },
+      { name: "" },
+      { venue: "" },
+      { category: "" },
+      { startsAt: "not-a-date" },
+    ];
+
+    for (const override of cases) {
+      const response = await createEventAsAdmin(accessToken, override);
+      expect(response.status, JSON.stringify(override)).toBe(400);
+    }
+  });
+});
+
+describe("PUT /api/events/:id", () => {
+  async function seedEvent(token: string) {
+    const created = await createEventAsAdmin(token, { code: "upd-01", capacity: 10 });
+    expect(created.status).toBe(201);
+    return created.body;
+  }
+
+  it("updates event details for an admin", async () => {
+    const { accessToken } = await createTestAdmin();
+    const event = await seedEvent(accessToken);
+
+    const response = await api()
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ name: "Renamed", venue: "New Venue", price: 60 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ name: "Renamed", venue: "New Venue", capacity: 10 });
+    expect(response.body.price).toBeCloseTo(60);
+  });
+
+  it("returns 404 for an unknown id and 403 for a non-admin", async () => {
+    const { accessToken } = await createTestAdmin();
+    const { accessToken: userToken } = await createTestUser();
+    const event = await seedEvent(accessToken);
+
+    const missing = await api()
+      .put(`/api/events/${randomUUID()}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ name: "Nope" });
+
+    const forbidden = await api()
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${userToken}`)
+      .send({ name: "Nope" });
+
+    expect(missing.status).toBe(404);
+    expect(forbidden.status).toBe(403);
+  });
+
+  it("rejects a duplicate code on update", async () => {
+    const { accessToken } = await createTestAdmin();
+    await seedEvent(accessToken);
+    const second = await createEventAsAdmin(accessToken, { code: "upd-02" });
+
+    const response = await api()
+      .put(`/api/events/${second.body.id}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ code: "UPD-01" });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe("code_taken");
+  });
+
+  it("recomputes available seats from capacity and keeps sold tickets", async () => {
+    const { accessToken } = await createTestAdmin();
+    const event = await seedEvent(accessToken);
+
+    const { id: userId } = await prisma.user
+      .create({
+        data: { email: `buyer-${randomUUID()}@example.com`, passwordHash: "x", name: "Buyer" },
+      })
+      .then((user) => ({ id: user.id }));
+
+    await prisma.booking.create({
+      data: {
+        userId,
+        eventId: event.id,
+        tickets: 4,
+        totalPrice: 199.96,
+        status: "CONFIRMED",
+      },
+    });
+
+    const grow = await api()
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ capacity: 20 });
+
+    expect(grow.status).toBe(200);
+    expect(grow.body.seatsAvailable).toBe(16);
+
+    const shrinkBelowSold = await api()
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ capacity: 3 });
+
+    expect(shrinkBelowSold.status).toBe(400);
+    expect(shrinkBelowSold.body.error.code).toBe("capacity_below_sold");
+
+    const afterRejection = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(afterRejection?.seatsAvailable).toBe(16);
+  });
+});
+
+describe("DELETE /api/events/:id", () => {
+  it("soft-deletes an event and keeps its bookings", async () => {
+    const { accessToken } = await createTestAdmin();
+    const created = await createEventAsAdmin(accessToken, { code: "del-01" });
+    const { id: userId } = await prisma.user.create({
+      data: { email: `buyer-${randomUUID()}@example.com`, passwordHash: "x", name: "Buyer" },
+    });
+
+    await prisma.booking.create({
+      data: { userId, eventId: created.body.id, tickets: 1, totalPrice: 49.99 },
+    });
+
+    const response = await api()
+      .delete(`/api/events/${created.body.id}`)
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(204);
+
+    const stored = await prisma.event.findUnique({ where: { id: created.body.id } });
+    expect(stored?.deletedAt).not.toBeNull();
+    expect(await prisma.booking.count({ where: { eventId: created.body.id } })).toBe(1);
+
+    const list = await api().get("/api/events").set("Authorization", `Bearer ${accessToken}`);
+    expect(list.body.data.map((event: { id: string }) => event.id)).not.toContain(created.body.id);
+  });
+
+  it("returns 404 when deleting twice", async () => {
+    const { accessToken } = await createTestAdmin();
+    const created = await createEventAsAdmin(accessToken, { code: "del-02" });
+
+    const first = await api()
+      .delete(`/api/events/${created.body.id}`)
+      .set("Authorization", `Bearer ${accessToken}`);
+    const second = await api()
+      .delete(`/api/events/${created.body.id}`)
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    expect(first.status).toBe(204);
+    expect(second.status).toBe(404);
+  });
+});
+
+describe("GET /api/events", () => {
+  it("lists only upcoming, non-deleted events ordered by start time", async () => {
+    const { accessToken } = await createTestAdmin();
+    const { accessToken: userToken } = await createTestUser();
+
+    await createEventAsAdmin(accessToken, { code: "list-1", startsAt: futureDate(60) });
+    await createEventAsAdmin(accessToken, { code: "list-2", startsAt: futureDate(10) });
+    await createEventAsAdmin(accessToken, {
+      code: "list-past",
+      startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+    });
+    const deleted = await createEventAsAdmin(accessToken, { code: "list-del" });
+    await api()
+      .delete(`/api/events/${deleted.body.id}`)
+      .set("Authorization", `Bearer ${accessToken}`);
+
+    const response = await api().get("/api/events").set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ page: 1, limit: 50, total: 2 });
+    expect(response.body.data.map((event: { code: string }) => event.code)).toEqual([
+      "LIST-2",
+      "LIST-1",
+    ]);
+  });
+});
