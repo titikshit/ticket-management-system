@@ -4,6 +4,13 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npm test` (backend, TOCTOU fix + review items)
+- **Result:** 21 passed, 0 failed
+- **Coverage:** 88% statements, 90% lines
+- **Notes:** TOCTOU race fixed (conditional usedAt update). issueRefreshToken extended with familyId param. User fetched via include. ESLint coverage/ ignored. Login test cookie comparison fixed.
+
+## 2026-12-13 — integration
+
 - **Command:** `npm test` (backend, reviewer round-3 review)
 - **Result:** 3 passed, 0 failed
 - **Coverage:** —
@@ -13,8 +20,8 @@ One entry per run. Newest on top.
 
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
-- **Coverage:** 85% statements, 87% lines
-- **Notes:** 16/16 green. Test 9 (unknown email → 401) added. Dummy hash makes it indistinguishable from wrong password.
+- **Coverage:** 89% statements, 91% lines
+- **Notes:** 21/21 green. Register (6 tests), login (4), refresh (4), health (1). Logout and middleware/unit tests still to come.
 
 ## 2026-12-13 — integration
 

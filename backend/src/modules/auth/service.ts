@@ -55,6 +55,7 @@ function generateFamilyId(): string {
 export async function issueRefreshToken(
   client: PrismaClient | Prisma.TransactionClient,
   userId: string,
+  familyId?: string,
 ): Promise<string> {
   const token = generateRefreshToken();
   const tokenHash = hashToken(token);
@@ -63,7 +64,7 @@ export async function issueRefreshToken(
     data: {
       userId,
       tokenHash,
-      familyId: generateFamilyId(),
+      familyId: familyId ?? generateFamilyId(),
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
     },
   });
@@ -93,6 +94,53 @@ export async function loginUser(input: LoginInput) {
     accessToken,
     refreshToken,
   };
+}
+
+export async function refreshSession(refreshTokenValue: string) {
+  const tokenHash = hashToken(refreshTokenValue);
+
+  const stored = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+
+  if (!stored || stored.expiresAt < new Date() || stored.revokedAt) {
+    throw AppError.unauthorized("invalid_token", "Invalid or expired refresh token");
+  }
+
+  if (stored.usedAt) {
+    await prisma.refreshToken.updateMany({
+      where: { familyId: stored.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    throw AppError.unauthorized("token_revoked", "Refresh token has been revoked");
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.refreshToken.updateMany({
+      where: { id: stored.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    if (count === 0) {
+      await tx.refreshToken.updateMany({
+        where: { familyId: stored.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return { type: "replay" as const };
+    }
+
+    const newToken = await issueRefreshToken(tx, stored.userId, stored.familyId);
+    const accessToken = signToken({ sub: stored.user.id, role: stored.user.role });
+
+    return { type: "rotated" as const, accessToken, refreshToken: newToken };
+  });
+
+  if (result.type === "replay") {
+    throw AppError.unauthorized("token_revoked", "Refresh token has been revoked");
+  }
+
+  return { accessToken: result.accessToken, refreshToken: result.refreshToken };
 }
 
 export function getRefreshCookieMaxAge(): number {
