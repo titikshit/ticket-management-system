@@ -5,3 +5,75 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  name         String
+  role         Role           @default(USER)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  bookings     Booking[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  familyId  String
+  usedAt    DateTime?
+  revokedAt DateTime?
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+model Event {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  name           String
+  venue          String
+  category       String
+  startsAt       DateTime
+  price          Decimal   @db.Decimal(10, 2)
+  capacity       Int
+  seatsAvailable Int
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[]
+
+  @@index([startsAt])
+  @@index([deletedAt])
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+  userId      String
+  eventId     String
+  tickets     Int
+  totalPrice  Decimal       @db.Decimal(10, 2)
+  bookedAt    DateTime      @default(now())
+  cancelledAt DateTime?
+  status      BookingStatus @default(CONFIRMED)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([eventId])
+}
