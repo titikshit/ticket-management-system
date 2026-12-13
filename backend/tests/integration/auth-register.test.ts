@@ -99,4 +99,24 @@ describe("POST /api/auth/register", () => {
     const created = await prisma.user.findUnique({ where: { email: payload.email } });
     expect(created).toBeNull();
   });
+
+  it.each(["plainaddress", "ada@", "@example.com", "ada lovelace@example.com"])(
+    "rejects the invalid email %s with 400 and creates no user",
+    async (email) => {
+      const response = await api().post("/api/auth/register").send(makePayload({ email }));
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: { code: expect.any(String), message: expect.any(String) },
+      });
+      expect(response.body).not.toHaveProperty("user");
+      expect(response.body).not.toHaveProperty("accessToken");
+
+      const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+      expect(cookies).toBeUndefined();
+
+      const created = await prisma.user.findUnique({ where: { email } });
+      expect(created).toBeNull();
+    },
+  );
 });
