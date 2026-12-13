@@ -177,6 +177,9 @@ describe("GET /api/events/search", () => {
     const invertedPrices = await search(accessToken, "?minPrice=100&maxPrice=50");
     const badPrice = await search(accessToken, "?minPrice=abc");
     const badDate = await search(accessToken, "?from=not-a-date");
+    const infinitePrice = await search(accessToken, "?maxPrice=Infinity");
+    const overflowingPrice = await search(accessToken, "?maxPrice=1e400");
+    const hugePage = await search(accessToken, "?page=99999999999999999999");
 
     expect(invertedDates.status).toBe(400);
     expect(invertedDates.body.error.code).toBe("invalid_range");
@@ -184,6 +187,11 @@ describe("GET /api/events/search", () => {
     expect(invertedPrices.body.error.code).toBe("invalid_range");
     expect(badPrice.status).toBe(400);
     expect(badDate.status).toBe(400);
+    expect(infinitePrice.status).toBe(400);
+    expect(infinitePrice.body.error.code).toBe("validation_error");
+    expect(overflowingPrice.status).toBe(400);
+    expect(hugePage.status).toBe(400);
+    expect(hugePage.body.error.code).toBe("validation_error");
   });
 
   it("ignores unknown query keys", async () => {

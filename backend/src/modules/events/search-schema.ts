@@ -9,8 +9,10 @@ const optionalDate = z
 const optionalPrice = z
   .string()
   .min(1)
-  .refine((value) => !Number.isNaN(Number(value)), "Invalid price")
+  .refine((value) => Number.isFinite(Number(value)), "Invalid price")
   .transform((value) => Number(value));
+
+const MAX_PAGE = 100_000;
 
 export const searchQuerySchema = z.object({
   name: z.string().min(1).optional(),
@@ -24,6 +26,7 @@ export const searchQuerySchema = z.object({
     .string()
     .regex(/^\d+$/, "Invalid page")
     .transform((value) => Number(value))
+    .refine((value) => Number.isSafeInteger(value) && value <= MAX_PAGE, "Page out of range")
     .optional(),
 });
 

@@ -4,6 +4,14 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run` (backend)
+- **Result:** 67 passed, 0 failed (10 files)
+- **Coverage:** — (not re-measured)
+- **Notes:** Phase 3 review fixes — `Infinity`/`1e400` prices and overflowing page numbers now 400, `createTestUser` uses randomUUID, capacity decision log superseded.
+
+
+## 2026-12-13 — integration
+
 - **Command:** `npx vitest run --coverage` (backend)
 - **Result:** 67 passed, 0 failed (10 files)
 - **Coverage:** 93% statements, 95% lines
