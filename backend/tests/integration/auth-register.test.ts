@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { api } from "../helpers/client.js";
+import { prisma } from "../../src/lib/prisma.js";
 
 function makePayload(overrides: Partial<{ email: string; password: string; name: string }> = {}) {
   return {
@@ -76,5 +77,26 @@ describe("POST /api/auth/register", () => {
 
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.error.code).toBe("email_taken");
+  });
+
+  it("rejects a missing name with 400, creates no user and sets no cookie", async () => {
+    const { name: _name, ...payload } = makePayload();
+
+    const response = await api().post("/api/auth/register").send(payload);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: { code: expect.any(String), message: expect.any(String) },
+    });
+    expect(response.body.error.code.length).toBeGreaterThan(0);
+    expect(response.body.error.message.length).toBeGreaterThan(0);
+    expect(response.body).not.toHaveProperty("user");
+    expect(response.body).not.toHaveProperty("accessToken");
+
+    const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+    expect(cookies).toBeUndefined();
+
+    const created = await prisma.user.findUnique({ where: { email: payload.email } });
+    expect(created).toBeNull();
   });
 });
