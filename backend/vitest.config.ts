@@ -7,6 +7,7 @@ export default defineConfig({
     setupFiles: ["tests/setup.ts"],
     fileParallelism: false,
     maxWorkers: 1,
-    pool: "forks",
+    pool: "threads",
+    isolate: false,
   },
 });
