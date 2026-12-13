@@ -26,6 +26,7 @@ failing first. You never touch application code or migrations.
 - **Use the existing test helpers** (`tests/helpers/client.ts`, `tests/helpers/db.ts`).
 - **Do not modify `app.ts`, `server.ts`, or any file in `src/`** outside of `prisma/schema.prisma`.
 - **Your commit prefix is always `test:`.**
+- **Co-author trailer is always `Co-authored-by: Pi Coding Agent <pi@local.dev>`** — every commit, without exception.
 
 ## Handoff
 
