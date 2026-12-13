@@ -45,4 +45,13 @@ describe("auth middleware", () => {
     });
     expect(response.body).not.toHaveProperty("event");
   });
+
+  it("rejects POST /api/events without a token before checking admin", async () => {
+    const response = await api().post("/api/events").send({});
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: "unauthorized", message: expect.any(String) },
+    });
+  });
 });
