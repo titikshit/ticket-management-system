@@ -1,5 +1,7 @@
 # Phase 0 — Scaffold
 
+Superseded by phase-1-auth.
+
 ## Goal
 
 Both packages install, boot, lint and run their test runners, so later phases start from a working harness
