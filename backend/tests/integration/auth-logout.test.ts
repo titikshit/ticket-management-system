@@ -42,4 +42,25 @@ describe("POST /api/auth/logout", () => {
     const reuse = await api().post("/api/auth/refresh").set("Cookie", pair);
     expect(reuse.status).toBe(401);
   });
+
+  it("returns 204 without a cookie and revokes nothing", async () => {
+    await createTestUser({ email: `ada-${randomUUID()}@example.com` });
+    const tokensBefore = await prisma.refreshToken.count();
+
+    const noCookie = await api().post("/api/auth/logout");
+    const unrelatedCookie = await api()
+      .post("/api/auth/logout")
+      .set("Cookie", "session=not-a-refresh-token");
+
+    for (const response of [noCookie, unrelatedCookie]) {
+      expect(response.status).toBe(204);
+      expect(response.text).toBe("");
+    }
+
+    const tokensAfter = await prisma.refreshToken.count();
+    expect(tokensAfter).toBe(tokensBefore);
+
+    const used = await prisma.refreshToken.count({ where: { usedAt: { not: null } } });
+    expect(used).toBe(0);
+  });
 });
