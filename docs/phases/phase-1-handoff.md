@@ -30,6 +30,66 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (unit tests / phase close)
+
+**Branch:** feat/auth-login (HEAD `ad0af1c`, range `53f35a3..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran:** `npm test` (backend) — 8 files, **42 passed, 0 failed**; `npm run lint` — clean.
+
+**Fixed and verified:**
+1. The events stub is honest now — both routes return 501 `not_implemented` via `AppError.notImplemented`
+   instead of faking a 201.
+2. The positive path is tested: a real token passes `requireAuth` on `GET /api/events` and reaches the
+   handler (501), so the guard is no longer only proven to reject.
+3. `types/express.d.ts` augments `Express.Request`; `req.user` is typed, `AuthenticatedRequest` is gone,
+   and the `as unknown as Record<string, unknown>` cast is removed from both middlewares.
+4. `REFRESH_COOKIE_OPTIONS` is shared by set and clear — the flags exist once.
+5. Unit tests 21–26 are complete and stronger than the plan asked: bcrypt format/unique-salt/no-plaintext,
+   verify true/false including case and trailing-space variants, malformed hash returns `false`;
+   JWT three-part base64url with `alg: HS256`, payload round-trip with `iat < exp`, ADMIN preserved,
+   expired token, tampered payload, and a token signed with a foreign secret.
+
+**Changes requested:**
+
+1. **`verifyToken` does not pin the algorithm.** `jwt.verify(token, secret)` accepts *any* HMAC algorithm
+   that matches the secret (HS256/384/512), so D20's "HS256" is enforced only when signing, not when
+   verifying. Pass `{ algorithms: ["HS256"] }`, and validate the payload instead of casting it:
+   `typeof payload.sub === "string"` and `role` ∈ `{USER, ADMIN}` — today `as JwtPayload` asserts a shape
+   nothing checked. Add the matching tests (an HS512 token signed with the same secret, and a signed
+   payload with no `sub`).
+2. **Phase 1's exit criteria are not met: `prisma/seed.ts` does not exist.** Task 12 and the exit
+   criterion "seed script creates an admin user usable by later phases" are open, and `package.json`'s
+   `seed` script points at the missing file. The new test-report entry claims "Phase 1 auth complete" —
+   that is not true yet. Implement the seed (admin user + 6 demo events per the plan) or record the
+   deferral explicitly in this file and in the phase file.
+3. **Carry-over, fourth review: `auth-refresh.test.ts` test 12** still expires *every* row
+   (`updateMany` with no `where`) and still asserts `code: expect.any(String)`. Target the token under
+   test and assert the real code.
+4. **Carry-over: the test-report entry is mutated in place again.** The same entry has now described the
+   TOCTOU fix, then tests 17–20, then tests 21–26 — three different runs in one record, against `doclog`
+   rule 5. It also still says `Result: 21 passed` while the suite is 8 files / 42 tests. Append a new
+   entry per run with real counts; never rewrite an existing one.
+5. **Carry-over: still no Tester or Coder handoff.** Five consecutive increments (logout, middleware,
+   unit tests, and the two fix rounds) have no tester or coder entry; every entry above the round-3 fixes
+   is mine.
+
+**Notes:**
+1. `password.test.ts` pins native-bcrypt behaviour (a malformed hash resolves `false` rather than
+   throwing). That is implementation-dependent — one line in the phase decisions would record it.
+2. The middleware positive test asserts 501, so it must be updated when Phase 2 replaces the stub. Fine,
+   just don't let it become the Phase 2 contract by accident.
+3. Unit tests depend on `tests/setup.ts` supplying `JWT_SECRET`; they pass, but they are not runnable in
+   isolation without that file.
+4. No `alg: none` test — `jsonwebtoken` rejects it by default, so this is belt-and-braces only.
+5. Still open from earlier: `refresh_tokens` has no pruning; replaying an already-revoked token returns
+   `invalid_token` while a fresh replay returns `token_revoked`.
+6. The exit criterion "`npm run dev` boots and the auth endpoints answer correctly (manual curl check)"
+   is a manual step I do not perform, so it remains unverified by this review.
+
+---
+
 ### 2026-12-13 — Reviewer (middleware increment)
 
 **Branch:** feat/auth-login (HEAD `53f35a3`, range `22a084b..HEAD`)
