@@ -50,6 +50,21 @@ describe("POST /api/events", () => {
     });
     expect(response.body.id).toEqual(expect.any(String));
     expect(response.body.price).toBeCloseTo(49.99);
+    expect(response.body.photoUrl).toBeNull();
+  });
+
+  it("returns a stored photo url when one is set", async () => {
+    const { accessToken } = await createTestAdmin();
+    const created = await createEventAsAdmin(accessToken, { code: "photo-01" });
+    expect(created.status).toBe(201);
+
+    const photoUrl = "https://cdn.example.com/events/photo-01.jpg";
+    await prisma.event.update({ where: { id: created.body.id }, data: { photoUrl } });
+
+    const list = await api().get("/api/events").set("Authorization", `Bearer ${accessToken}`);
+
+    expect(list.status).toBe(200);
+    expect(list.body.data[0].photoUrl).toBe(photoUrl);
   });
 
   it("rejects a non-admin with 403", async () => {

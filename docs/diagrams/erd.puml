@@ -57,6 +57,7 @@ entity "events" as events {
   * price : numeric(10,2)
   * capacity : int
   * seats_available : int
+  photo_url : text <<nullable, object storage URL>>
   deleted_at : timestamptz <<index, soft delete>>
   * created_at : timestamptz
   * updated_at : timestamptz

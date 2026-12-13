@@ -5,6 +5,20 @@ One entry per run. Newest on top.
 ## 2026-12-13 — integration
 
 - **Command:** `npx vitest run` (backend)
+- **Result:** 98 passed, 0 failed (12 files)
+- **Notes:** Phase 5.5 review fixes — capacity ceiling exercised end to end (create at 100,000,000, add 1 seat ⇒ 400 `capacity_overflow`), contract documents the refresh-cookie attributes and the limit, `bookings/me` now carries the event `photoUrl`.
+
+
+## 2026-12-13 — integration
+
+- **Command:** `npx vitest run` (backend)
+- **Result:** 97 passed, 0 failed (12 files)
+- **Notes:** Phase 5.5 — `events.photo_url` migration, exposed as `photoUrl` in the event payload (null until uploads exist). Dev DB reset to clear a modified-migration checksum; seed re-run.
+
+
+## 2026-12-13 — integration
+
+- **Command:** `npx vitest run` (backend)
 - **Result:** 96 passed, 0 failed (12 files)
 - **Notes:** Phase 5 review fixes — add-seats returns the updated row from `UPDATE … RETURNING`, oversized requests are 400, 401 covered on all three new routes, `bookings/me` ties broken by id, phase 1 and 4 marked superseded.
 

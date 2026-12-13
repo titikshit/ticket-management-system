@@ -30,6 +30,60 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 5.5 — photo url, single round)
+
+**Branch:** feat/auth-login (HEAD `902223b`, range `33ea656..HEAD`)
+
+**Verdict:** changes requested — single review round for the phase; there is no re-check.
+
+**Ran:** `npm test` (backend) — 12 files, **97 passed, 0 failed**; `npm run lint` — clean.
+
+**Phase-5 fixes verified:** `add-seats` is bounded by `.max(1_000_000)` and the write is now one
+`UPDATE … RETURNING` (no read-back window); the 2,000,000,000 case is a 400; `bookings/me` orders by
+`bookedAt` then `id`; all three new routes have 401 tests; `phase-1-auth.md` and `phase-4-booking.md` now
+carry their supersession markers.
+
+**Phase-5.5 verified:** ERD updated first, then `photoUrl String? @map("photo_url")`, then a **new**
+migration (`20261213095450_add_event_photo_url`) with the existing one untouched; `serialise` emits
+`photoUrl`; create/update payloads still reject it (D37); a created event returns `null` and a populated
+column comes back through the list.
+
+**Docs verified:** `docs/api-contract.md` matches the code — every error code in the table exists with the
+status shown, the endpoint list covers auth/events/bookings/health, the `Event` object includes `photoUrl`,
+and the invariants section matches the lock order actually used. `docs/frontend-design.md` only references
+`photoUrl` as the gradient fallback contract.
+
+**Changes requested:**
+
+1. **The `capacity_overflow` branch is never exercised.** The new test stops at the zod `.max(1_000_000)`;
+   the SQL guard `capacity + ${seats} <= 100000000` never fires in any test, so it could be removed and the
+   suite would still pass. `createEventSchema` has no capacity ceiling, so the case is easy: create an
+   event with `capacity: 100000000`, then `add-seats {seats: 1000000}` ⇒ 400 `capacity_overflow`. Also put
+   the actual 100,000,000 limit in the contract, which currently says only "would exceed the capacity
+   limit".
+2. **The contract omits the refresh-cookie attributes.** It says "plus the refresh cookie" but never
+   states `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Max-Age` = `REFRESH_TOKEN_TTL_DAYS`, and
+   `Secure` in production. Phase 6's `credentials: "include"` and the refresh-on-401 loop depend on exactly
+   those values, so the SPA's source of truth should name them.
+3. **Carry-over, ninth review: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany`
+   with no `where`) and still asserts `code: expect.any(String)`.
+4. **No Tester or Coder handoff for phases 3, 4, 5 or 5.5.** The last role entry in this file is
+   "Coder (Phase 2, option C)".
+
+**Notes:**
+1. The `event` embedded in `GET /api/bookings/me` has no `photoUrl` (contract documents that shape), so a
+   bookings row cannot show the event photo. Decide before the SPA is built, not after.
+2. `createEventSchema` allows any capacity while `add-seats` caps the total at 100,000,000 — the two
+   limits should agree, or the ceiling should be documented as an add-seats-only guard.
+3. `serialise` now requires `photoUrl` in its input type, so a future partial `select` will fail to
+   compile rather than silently emit `undefined` — good, worth keeping.
+4. Migration discipline is right: new file, existing migration untouched, ERD changed first, both
+   databases migrated (97 tests green).
+5. The supersession chain now runs 1 → 2 → 3 → 4 → 5; `phase-5-cancel.md` will need its own marker once
+   5.5 is treated as its successor.
+
+---
+
 ### 2026-12-13 — Reviewer (phase 5 — cancel/add-seats, single round)
 
 **Branch:** feat/auth-login (HEAD `33ea656`, range `59c5218..HEAD`)
