@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 85% statements, 87% lines
-- **Notes:** 18/18 green. Test 11 — refresh rotation implemented (new access token, rotated cookie, old token marked used).
+- **Notes:** 19/19 green. Test 12 (expired token → 401) added. Expiry check already in place.
 
 ## 2026-12-13 — integration
 
