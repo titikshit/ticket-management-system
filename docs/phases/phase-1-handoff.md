@@ -30,6 +30,74 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (login increment)
+
+**Branch:** feat/auth-login (branch point `af582ac`, HEAD "feat: implement login endpoint")
+
+**Verdict:** changes requested
+
+**How this review was done:** shell access was blocked in this session, so `npm test` / `npm run lint`
+could **not** be run and no test-report entry was added. Everything below comes from reading the tree.
+The two run-based checklist items are therefore unverified by me, not failed — re-run both before merge.
+
+**Re-verified round-3 fixes (now on `main` via PR #8):**
+- All four ERD check constraints are present in `20261213014258_add_auth_models/migration.sql`
+  (`events_price_check`, `events_seats_check`, `bookings_tickets_check`,
+  `bookings_status_cancelled_check`).
+- `TokenUser` is gone from `types/auth.ts`; `requireAdmin` now returns 401 when no user is attached
+  and 403 only for a non-admin role.
+- `registerUser` runs user + refresh-token inserts in one `$transaction`.
+- Tests 3–6 exist and `truncateTables()` is wired into the integration tests.
+
+**Login increment — what is right:**
+- `invalid_credentials` with an identical message for both unknown email and wrong password (D21).
+- Cookie is `httpOnly`, `SameSite=Strict`, `path=/api/auth`, `maxAge` from the same env TTL as the row.
+- Access token payload is `{ sub, role }` (D20); the response never carries `passwordHash`.
+- Test 7 asserts the echoed user, the cookie flags and `userCount === 1` after login, and truncates
+  before each test, so it no longer depends on leftover rows.
+
+**Changes requested:**
+
+1. **Login leaks email existence through timing.** `loginUser` returns 401 immediately when
+   `findUnique` misses, but spends a bcrypt compare (~100 ms at 10 rounds) when the email exists. Same
+   message, measurably different latency — an attacker can enumerate accounts, which is exactly what
+   D21 and the checklist rule intend to prevent. When the user is missing, still run
+   `verifyPassword(input.password, DUMMY_HASH)` against a constant hash before throwing.
+2. **bcrypt runs inside the DB transaction in `registerUser`.**
+   `passwordHash: await hashPassword(input.password)` sits inside `prisma.$transaction`, so a pooled
+   connection and an open transaction are held for ~100 ms of CPU work per registration; under
+   concurrent sign-ups that is how the Prisma pool starves. Hash first, then open the transaction with
+   the finished string.
+3. **Refresh-token minting is now copy-pasted.** The generate → hash → `create` block appears in both
+   `registerUser` and `loginUser`, and the identical `res.cookie("refresh", …)` options block appears in
+   both controllers. Refresh and logout will make it four copies, and the cookie flags are the part you
+   cannot afford to let drift. Extract one `issueRefreshToken(client, userId)` in the service (taking
+   `Prisma.TransactionClient | PrismaClient` so the register transaction keeps working) and one
+   `setRefreshCookie(res, token)` / `clearRefreshCookie(res)` pair in the controller layer.
+4. **Test 7 does not prove a token was issued.** It checks the cookie *flags* but not that a
+   `refresh_tokens` row was created for the login, nor that it differs from the registration token. Add
+   `expect(await prisma.refreshToken.count()).toBe(2)` and assert the login cookie value is non-empty and
+   not equal to the register cookie value — otherwise a login that returns a stale/empty token still passes.
+5. **No handoff for this increment.** The last entry in this file is the coder's round-3 fixes; neither
+   the Tester (test 7) nor the Coder (login endpoint) wrote one. The tester's persona requires it.
+6. **`docs/test-reports.md` count is inconsistent.** The round-3 entry says `4 passed` and, in the same
+   entry, `14/14 green` — pick the real numbers (files vs assertions) and label them.
+
+**Notes:**
+1. `service.ts` imports `verifyPassword` in a second `import` from `../../lib/password.js` at the bottom
+   of the import block. Harmless, but fold it into the first import.
+2. `loginUser` returns `refreshToken` in its result and the controller strips it — same leak-on-refactor
+   risk noted in round 2. Return `{ user, accessToken, refreshToken }` only from an explicit cookie helper.
+3. The test-local `registerUser()` helper shadows the service function of the same name; rename it to
+   `registerAndGetUser` so the test file cannot be misread.
+4. No lockout or rate limiting on `/api/auth/login`. Out of scope for this phase — recorded so it is a
+   deliberate gap, not an oversight.
+5. Tests 8–10 (wrong password, unknown email, response shape) are still to come; test 9 should assert
+   the *message and code* are byte-identical to test 8's, and item 1 above needs a timing test or at
+   least a dummy-hash comment-free implementation.
+
+---
+
 ### 2026-12-13 — Reviewer (round 3)
 
 **Branch:** chore/phase-1-auth

@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 79% statements, 81% lines
-- **Notes:** 14/14 green. Login endpoint implemented (test 7). Truncation added to both register and login tests via beforeEach.
+- **Notes:** 14/14 green. Login timing leak fixed (dummy hash), bcrypt moved outside transaction, refresh token + cookie helpers extracted. ESLint varsIgnorePattern added.
 
 ## 2026-12-13 — integration
 

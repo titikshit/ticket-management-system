@@ -4,6 +4,16 @@ import { registerUser, loginUser, getRefreshCookieMaxAge } from "./service.js";
 import { AppError } from "../../lib/http-error.js";
 import { env } from "../../config/env.js";
 
+function setRefreshCookie(res: Response, token: string): void {
+  res.cookie("refresh", token, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: env.NODE_ENV === "production",
+    path: "/api/auth",
+    maxAge: getRefreshCookieMaxAge(),
+  });
+}
+
 export async function registerController(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = registerSchema.safeParse(req.body);
@@ -15,16 +25,8 @@ export async function registerController(req: Request, res: Response, next: Next
 
     const result = await registerUser(parsed.data);
 
-    res
-      .cookie("refresh", result.refreshToken, {
-        httpOnly: true,
-        sameSite: "strict",
-        secure: env.NODE_ENV === "production",
-        path: "/api/auth",
-        maxAge: getRefreshCookieMaxAge(),
-      })
-      .status(201)
-      .json({ user: result.user, accessToken: result.accessToken });
+    setRefreshCookie(res, result.refreshToken);
+    res.status(201).json({ user: result.user, accessToken: result.accessToken });
   } catch (error) {
     next(error);
   }
@@ -41,16 +43,8 @@ export async function loginController(req: Request, res: Response, next: NextFun
 
     const result = await loginUser(parsed.data);
 
-    res
-      .cookie("refresh", result.refreshToken, {
-        httpOnly: true,
-        sameSite: "strict",
-        secure: env.NODE_ENV === "production",
-        path: "/api/auth",
-        maxAge: getRefreshCookieMaxAge(),
-      })
-      .status(200)
-      .json({ user: result.user, accessToken: result.accessToken });
+    setRefreshCookie(res, result.refreshToken);
+    res.status(200).json({ user: result.user, accessToken: result.accessToken });
   } catch (error) {
     next(error);
   }
