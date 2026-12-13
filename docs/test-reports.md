@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 79% statements, 81% lines
-- **Notes:** 14/14 green. Login timing leak fixed (dummy hash), bcrypt moved outside transaction, refresh token + cookie helpers extracted. ESLint varsIgnorePattern added.
+- **Notes:** 14/14 green. Login test asserts token row count (2) and cookie value differs from register. All reviewer items addressed.
 
 ## 2026-12-13 — integration
 

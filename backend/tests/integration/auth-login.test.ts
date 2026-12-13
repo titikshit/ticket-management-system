@@ -23,12 +23,15 @@ async function registerUser() {
     throw new Error(`register failed with ${response.status}`);
   }
 
-  return { payload, user: response.body.user };
+  const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+  const registerCookie = cookies?.find((c) => /^refresh/i.test(c));
+
+  return { payload, user: response.body.user, registerCookie };
 }
 
 describe("POST /api/auth/login", () => {
   it("returns 200 with the user, an access token and a refresh cookie", async () => {
-    const { payload, user } = await registerUser();
+    const { payload, user, registerCookie } = await registerUser();
 
     const response = await api()
       .post("/api/auth/login")
@@ -55,7 +58,16 @@ describe("POST /api/auth/login", () => {
     expect(refreshCookie).toMatch(/HttpOnly/i);
     expect(refreshCookie).toMatch(/SameSite=Strict/i);
 
+    const cookieValue = refreshCookie?.match(/^refresh=([^;]+)/)?.[1];
+    expect(cookieValue).toBeDefined();
+    expect(cookieValue!.length).toBeGreaterThan(0);
+
+    expect(cookieValue).not.toBe(registerCookie);
+
     const userCount = await prisma.user.count();
     expect(userCount).toBe(1);
+
+    const tokenCount = await prisma.refreshToken.count();
+    expect(tokenCount).toBe(2);
   });
 });
