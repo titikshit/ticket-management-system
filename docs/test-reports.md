@@ -4,6 +4,13 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run` (backend)
+- **Result:** 96 passed, 0 failed (12 files)
+- **Notes:** Phase 5 review fixes — add-seats returns the updated row from `UPDATE … RETURNING`, oversized requests are 400, 401 covered on all three new routes, `bookings/me` ties broken by id, phase 1 and 4 marked superseded.
+
+
+## 2026-12-13 — integration
+
 - **Command:** `npx vitest run --coverage` (backend)
 - **Result:** 95 passed, 0 failed (12 files)
 - **Coverage:** 94% statements, 95% lines

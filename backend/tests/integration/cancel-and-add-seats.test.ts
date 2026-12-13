@@ -261,12 +261,45 @@ describe("POST /api/events/:id/add-seats", () => {
     expect(unknown.status).toBe(404);
   });
 
-  it("requires authentication", async () => {
+  it("rejects an oversized seat request with 400", async () => {
     const { accessToken: adminToken } = await createTestAdmin();
     const event = await seedEvent(adminToken);
 
-    const response = await api().post(`/api/events/${event.id}/add-seats`).send({ seats: 1 });
+    const tooMany = await api()
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 2_000_000_000 });
 
-    expect(response.status).toBe(401);
+    const overflow = await api()
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 1_000_000 });
+
+    expect(tooMany.status).toBe(400);
+    expect(tooMany.body.error.code).toBe("validation_error");
+    expect(overflow.status).toBe(200);
+
+    const second = await api()
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 1_000_000 });
+
+    expect(second.status).toBe(200);
+    expect(await invariantHolds(event.id)).toBe(true);
+  });
+
+  it("requires authentication", async () => {
+    const { accessToken: adminToken } = await createTestAdmin();
+    const { accessToken } = await createTestUser();
+    const event = await seedEvent(adminToken);
+    const booking = await book(event.id, 1, accessToken);
+
+    const addSeats = await api().post(`/api/events/${event.id}/add-seats`).send({ seats: 1 });
+    const myBookings = await api().get("/api/bookings/me");
+    const cancel = await api().post(`/api/bookings/${booking.id}/cancel`);
+
+    expect(addSeats.status).toBe(401);
+    expect(myBookings.status).toBe(401);
+    expect(cancel.status).toBe(401);
   });
 });

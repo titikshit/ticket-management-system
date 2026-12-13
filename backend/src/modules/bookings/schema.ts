@@ -13,7 +13,8 @@ export const addSeatsSchema = z.object({
   seats: z
     .number("Seats must be a number")
     .int("Seats must be a whole number")
-    .min(1, "At least 1 seat"),
+    .min(1, "At least 1 seat")
+    .max(1_000_000, "At most 1000000 seats per request"),
 });
 
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;

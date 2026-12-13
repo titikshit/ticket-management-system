@@ -65,7 +65,7 @@ export async function bookTickets(eventId: string, userId: string, input: BookIn
 export async function listMyBookings(userId: string) {
   const bookings = await prisma.booking.findMany({
     where: { userId },
-    orderBy: { bookedAt: "desc" },
+    orderBy: [{ bookedAt: "desc" }, { id: "desc" }],
     include: { event: true },
   });
 
@@ -143,24 +143,28 @@ export async function cancelBooking(bookingId: string, userId: string) {
 }
 
 export async function addSeats(eventId: string, seats: number) {
-  const result = await prisma.event.updateMany({
-    where: { id: eventId, deletedAt: null },
-    data: {
-      capacity: { increment: seats },
-      seatsAvailable: { increment: seats },
-    },
-  });
+  const rows = await prisma.$queryRaw<
+    { id: string; code: string; capacity: number; seatsAvailable: number }[]
+  >`
+    UPDATE events
+       SET capacity = capacity + ${seats},
+           seats_available = seats_available + ${seats},
+           updated_at = now()
+     WHERE id = ${eventId}::uuid
+       AND deleted_at IS NULL
+       AND capacity + ${seats} <= 100000000
+    RETURNING id, code, capacity, seats_available AS "seatsAvailable"
+  `;
 
-  if (result.count === 0) {
-    throw AppError.notFound("event_not_found", "Event not found");
+  if (rows.length === 0) {
+    const existing = await prisma.event.findUnique({ where: { id: eventId } });
+
+    if (!existing || existing.deletedAt) {
+      throw AppError.notFound("event_not_found", "Event not found");
+    }
+
+    throw AppError.badRequest("capacity_overflow", "Capacity limit exceeded");
   }
 
-  const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
-
-  return {
-    id: event.id,
-    code: event.code,
-    capacity: event.capacity,
-    seatsAvailable: event.seatsAvailable,
-  };
+  return rows[0]!;
 }
