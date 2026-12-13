@@ -59,4 +59,22 @@ describe("POST /api/auth/register", () => {
     const cookies = duplicate.headers["set-cookie"] as unknown as string[] | undefined;
     expect(cookies).toBeUndefined();
   });
+
+  it("rejects a case-variant duplicate email with 409 and stores email lower-cased", async () => {
+    const mixedCaseEmail = `Ada-${randomUUID()}@Example.com`;
+
+    const first = await api()
+      .post("/api/auth/register")
+      .send({ email: mixedCaseEmail, password: "correct-horse-battery", name: "Ada" });
+
+    expect(first.status).toBe(201);
+    expect(first.body.user.email).toBe(mixedCaseEmail.toLowerCase());
+
+    const duplicate = await api()
+      .post("/api/auth/register")
+      .send({ email: mixedCaseEmail.toLowerCase(), password: "correct-horse-battery", name: "Ada" });
+
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe("email_taken");
+  });
 });
