@@ -1,0 +1,75 @@
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+
+  --color-ink: #111111;
+  --color-muted: #5f6368;
+  --color-line: #e3e3e3;
+  --color-surface: #ffffff;
+  --color-soft: #f6f6f6;
+  --color-accent: #c2410c;
+  --color-accent-soft: #faf0ec;
+
+  --color-scrim: rgb(0 0 0 / 0.85);
+  --color-on-photo-muted: rgb(255 255 255 / 0.85);
+
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --text-4xl: 40px;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --leading-heading: 1.2;
+  --leading-title: 1.25;
+  --leading-meta: 1.4;
+
+  --tracking-tight: -0.02em;
+  --tracking-heading: -0.01em;
+  --tracking-label: 0.08em;
+
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-card: 16px;
+  --radius-pill: 9999px;
+
+  --shadow-*: initial;
+
+  --container-page: 1264px;
+  --breakpoint-*: initial;
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 43.75rem;
+  --breakpoint-lg: 62.5rem;
+
+  --ease-standard: ease;
+  --duration-base: 200ms;
+}
+
+:root {
+  --size-header: 80px;
+  --size-search: 56px;
+  --size-button: 44px;
+  --size-chip: 40px;
+  --size-arrow: 40px;
+  --size-date-chip: 32px;
+  --size-date-block: 72px;
+  --space-card-gap: 24px;
+  --space-section-gap: 64px;
+  --space-card-pad: 20px;
+  --photo-aspect: 3 / 4;
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-offset: 2px;
+  --photo-hover-scale: 1.03;
+}

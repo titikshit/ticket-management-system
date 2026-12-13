@@ -2,6 +2,21 @@
 
 One entry per run. Newest on top.
 
+## 2026-12-13 — unit
+
+- **Command:** `npx vitest run` (frontend)
+- **Result:** 19 passed, 0 failed (1 file)
+- **Notes:** Phase 6 review fixes — boot refresh, 401 retry-once, page-2 load more, admin create/delete/add-seats covered; dialog focus-steal fixed; logout clears the query cache; admin role derived from the token; mutation failures surface a toast.
+
+
+## 2026-12-13 — unit
+
+- **Command:** `npx vitest run` (frontend)
+- **Result:** 13 passed, 0 failed (1 file)
+- **Coverage:** — (not measured)
+- **Notes:** Phase 6 SPA — feed renders, guest CTA, category reaches the search endpoint, sold-out and started buttons disabled, heart stays local, booking posts `{ tickets }` and closes, 409 shows inline, cancel flips the row, started bookings lose Cancel, member bounced from `/admin/events`, admin allowed, guest redirected to login.
+
+
 ## 2026-12-13 — integration
 
 - **Command:** `npx vitest run` (backend)
