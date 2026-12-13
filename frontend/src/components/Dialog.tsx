@@ -15,6 +15,11 @@ const FOCUSABLE =
 export function Dialog({ open, title, onClose, children, footer }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -27,7 +32,7 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -54,7 +59,7 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
       document.removeEventListener("keydown", onKeyDown);
       if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

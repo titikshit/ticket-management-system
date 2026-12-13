@@ -93,9 +93,16 @@ export function MyBookingsPage() {
                       variant="secondary"
                       disabled={cancel.isPending}
                       onClick={() => {
-                        void cancel.mutateAsync(booking.id).then(() => {
-                          toast.push("Booking cancelled");
-                        });
+                        void cancel
+                          .mutateAsync(booking.id)
+                          .then(() => {
+                            toast.push("Booking cancelled");
+                          })
+                          .catch((error: unknown) => {
+                            toast.push(
+                              error instanceof Error ? error.message : "Could not cancel",
+                            );
+                          });
                       }}
                     >
                       Cancel

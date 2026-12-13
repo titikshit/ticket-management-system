@@ -30,6 +30,80 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 6 — frontend, single round)
+
+**Branch:** feat/auth-login (HEAD `249144a`, range `a40f6bc..HEAD`)
+
+**Verdict:** changes requested — single review round for the phase; there is no re-check.
+
+**Ran:** `npm test` backend — 12 files, **100 passed, 0 failed**; `npm test` frontend — **13 passed**;
+`npm run lint` clean in both packages.
+
+**Phase-5.6 fixes verified:** `deletedAt` is now a required field in `serialise`; `listEvents` uses
+`{ sort: "asc", nulls: "first" }` **only** when `includeDeleted` is set and the test asserts the exact
+order; with the flag set the `startsAt` filter is dropped so past deleted events stay visible, and that
+case has its own test; `searchEvents` is back to `orderBy: { startsAt: "asc" }`; contract and D41 updated.
+
+**Phase-6 verified:** access token lives in memory only and the client sends `credentials: "include"`;
+`refreshInFlight` collapses concurrent refreshes; a 401 triggers one refresh-and-retry; `RequireAuth` /
+`RequireAdmin` / `GuestOnly` guard the routes; EventCard disables booking for sold-out and started events
+(`<=`, matching the backend); BookDialog is keyed by event id so its state resets, disables while pending,
+and turns a 409 into an inline explanation; cancel is offered only for `CONFIRMED` bookings before start;
+the admin table splits upcoming/deleted client-side from one `includeDeleted=true` query; no comments and
+no `console.*` in `frontend/src`; the Vite `/api` proxy keeps the refresh cookie same-origin, which is why
+`SameSite=Strict` works in dev.
+
+**Changes requested:**
+
+1. **Four of the phase file's own test cases are missing.** There is no test for the 401→refresh→retry-once
+   path, none for the boot refresh, none for page 2 of the feed, and none for admin create/update/delete/
+   add-seats — MSW has no handlers for `POST/PUT/DELETE /api/events` or `add-seats` at all. Those are the
+   behaviours most likely to break silently, and the retry loop is the one piece of client logic with no
+   coverage.
+2. **Editing an event shifts its start time by the browser's UTC offset.** `toForm` feeds
+   `event.startsAt.slice(0, 16)` (a UTC ISO string) into a `datetime-local` input, which the browser reads
+   as local time; `submitForm` then does `new Date(form.startsAt).toISOString()`. Any admin outside UTC
+   silently moves every event they edit. Build the input value from local components (or send the original
+   `startsAt` untouched when the field was not edited).
+3. **An empty or malformed `startsAt` throws before the `try`.** `submitForm` builds `payload` above the
+   `try` block, so `new Date("").toISOString()` raises a `RangeError` that escapes the handler: no error
+   message, just an unhandled rejection. Move the payload build inside the `try` and validate the date
+   first.
+4. **`RequireAdmin` trusts a client-editable value.** `user.role` is read from
+   `localStorage["stagedoor.user"]`, so anyone can set `"role":"ADMIN"` and open the admin dashboard. The
+   API still answers 403, so this is UI-only, but it contradicts D8's "server-side admin" framing — derive
+   the role from the refreshed access token (or a `/me` call), or record the trade-off in
+   `docs/assumptions.md`.
+5. **Mutation failures are silent.** Delete, add-seats and cancel all use `void x.mutateAsync(...).then(...)`
+   with no `.catch`, so a 403, 409 or network error shows nothing and leaves an unhandled rejection. Give
+   each one an error path (toast or inline alert).
+6. **Logout leaves the query cache populated.** `AuthProvider.logout` clears the token and the stored user
+   but never the `QueryClient`, so the next account on the same browser can be served the previous user's
+   bookings and events from cache. Clear the cache on logout and on session expiry.
+7. **`api.addSeats` is typed as `Event`** while the endpoint returns only
+   `{ id, code, capacity, seatsAvailable }`. Narrow the return type so no caller can read `name` or `price`
+   off it.
+8. **A dependency was added without sign-off:** `@fontsource/plus-jakarta-sans` in `frontend/package.json`.
+   AGENTS.md requires asking first — either record it in `docs/decision.md` with the reason, or drop it.
+9. **Carry-over, eleventh review: `auth-refresh.test.ts` test 12** still expires *every* row and still
+   asserts `code: expect.any(String)`; and **no Tester or Coder handoff exists for phases 3–6**.
+
+**Notes:**
+1. `request()` calls `response.json()` before checking `response.ok`, so a non-JSON error body (a proxy
+   page, an HTML 502) throws `SyntaxError` and hides the real status. Wrap the parse.
+2. The admin table fetches page 1 only (50 rows); past that the Upcoming/Deleted tabs silently truncate.
+3. `HomePage` requires a signed-in user to browse, which matches the auth-only API but is a product
+   decision worth stating in the design doc or assumptions.
+4. Boot refresh only runs when a stored user exists, and session expiry does a hard
+   `window.location.assign("/login?expired=1")` rather than a router navigation — acceptable, just not
+   subtle.
+5. `requests` in the MSW mock records `body: undefined` for GETs, so body assertions on those calls are
+   impossible; fine today, limiting later.
+6. The 409 path re-invalidates the feed and keeps the dialog open — that is the behaviour the phase file
+   asked for, and the test asserts it.
+
+---
+
 ### 2026-12-13 — Reviewer (phase 5.6 — admin deleted events, single round)
 
 **Branch:** feat/auth-login (HEAD `a40f6bc`, range `902223b..HEAD`)

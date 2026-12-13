@@ -92,14 +92,23 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     return undefined as T;
   }
 
-  const body = (await response.json()) as unknown;
+  const text = await response.text();
+  let body: unknown = undefined;
+
+  if (text) {
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      body = undefined;
+    }
+  }
 
   if (!response.ok) {
-    const error = body as ApiErrorBody;
+    const error = body as ApiErrorBody | undefined;
     throw new ApiError(
       response.status,
-      error.error?.code ?? "unknown_error",
-      error.error?.message ?? "Request failed",
+      error?.error?.code ?? "unknown_error",
+      error?.error?.message ?? `Request failed (${response.status})`,
     );
   }
 
@@ -154,5 +163,8 @@ export const api = {
     request<void>(`/api/events/${eventId}`, { method: "DELETE" }),
 
   addSeats: (eventId: string, seats: number) =>
-    request<Event>(`/api/events/${eventId}/add-seats`, { method: "POST", body: { seats } }),
+    request<{ id: string; code: string; capacity: number; seatsAvailable: number }>(
+      `/api/events/${eventId}/add-seats`,
+      { method: "POST", body: { seats } },
+    ),
 };

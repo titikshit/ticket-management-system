@@ -2,6 +2,13 @@
 
 One short entry per real decision. Newest on top.
 
+## 2026-12-13 — Plus Jakarta Sans from @fontsource
+
+- **Status:** accepted
+- **Context:** The design tokens require Plus Jakarta Sans; a CDN adds a runtime network dependency and binary files in the repo bloat history.
+- **Decision:** Add `@fontsource/plus-jakarta-sans` (weights 400/500/600/700), imported once in `main.tsx`; approved by the user before install.
+- **Consequences:** Fonts are bundled and offline-safe; the frontend gains one runtime dependency and the build emits four woff files.
+
 ## 2026-12-13 — Capacity edits take a row lock
 
 - **Status:** accepted

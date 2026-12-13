@@ -31,13 +31,20 @@ const EMPTY_FORM: FormState = {
   capacity: "",
 };
 
+function toLocalInput(value: string): string {
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, "0");
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function toForm(event: Event): FormState {
   return {
     code: event.code,
     name: event.name,
     venue: event.venue,
     category: event.category,
-    startsAt: event.startsAt.slice(0, 16),
+    startsAt: toLocalInput(event.startsAt),
     price: String(event.price),
     capacity: String(event.capacity),
   };
@@ -80,17 +87,24 @@ export function AdminEventsPage() {
 
   async function submitForm() {
     setFormError(null);
-    const payload = {
-      code: form.code,
-      name: form.name,
-      venue: form.venue,
-      category: form.category,
-      startsAt: new Date(form.startsAt).toISOString(),
-      price: Number(form.price),
-      capacity: Number(form.capacity),
-    };
 
     try {
+      const startsAt = new Date(form.startsAt);
+
+      if (Number.isNaN(startsAt.getTime())) {
+        throw new Error("Pick a valid start date and time");
+      }
+
+      const payload = {
+        code: form.code,
+        name: form.name,
+        venue: form.venue,
+        category: form.category,
+        startsAt: startsAt.toISOString(),
+        price: Number(form.price),
+        capacity: Number(form.capacity),
+      };
+
       if (editing === "new") {
         await create.mutateAsync(payload);
         toast.push("Event created");
@@ -353,10 +367,15 @@ export function AdminEventsPage() {
               type="button"
               onClick={() => {
                 if (!deleting) return;
-                void remove.mutateAsync(deleting.id).then(() => {
-                  toast.push("Event deleted");
-                  setDeleting(null);
-                });
+                void remove
+                  .mutateAsync(deleting.id)
+                  .then(() => {
+                    toast.push("Event deleted");
+                    setDeleting(null);
+                  })
+                  .catch((error: unknown) => {
+                    toast.push(error instanceof Error ? error.message : "Could not delete");
+                  });
               }}
             >
               Delete
@@ -387,6 +406,9 @@ export function AdminEventsPage() {
                   .then(() => {
                     toast.push("Seats added");
                     setSeatsFor(null);
+                  })
+                  .catch((error: unknown) => {
+                    toast.push(error instanceof Error ? error.message : "Could not add seats");
                   });
               }}
             >
