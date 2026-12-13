@@ -13,7 +13,7 @@ One entry per run. Newest on top.
 
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
-- **Coverage:** —
+- **Coverage:** 79% statements, 81% lines
 - **Notes:** Tests 1–3 green: register 201, duplicate 409, case-insensitive 409. Check constraints, $transaction, type cleanup, requireAdmin 401 fix all applied.
 
 ## 2026-12-13 — integration
