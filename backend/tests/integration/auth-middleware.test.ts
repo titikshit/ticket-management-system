@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { api } from "../helpers/client.js";
+import { createTestUser } from "../helpers/auth.js";
+import { truncateTables } from "../helpers/db.js";
+
+beforeEach(async () => {
+  await truncateTables();
+});
 
 describe("auth middleware", () => {
   it("rejects GET /api/events without an Authorization header", async () => {
@@ -23,4 +29,20 @@ describe("auth middleware", () => {
       });
     },
   );
+
+  it("forbids POST /api/events for a non-admin token", async () => {
+    const { accessToken, user } = await createTestUser();
+    expect(user.role).toBe("USER");
+
+    const response = await api()
+      .post("/api/events")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({});
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({
+      error: { code: "forbidden", message: expect.any(String) },
+    });
+    expect(response.body).not.toHaveProperty("event");
+  });
 });
