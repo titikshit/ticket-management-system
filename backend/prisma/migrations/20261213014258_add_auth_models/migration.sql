@@ -90,6 +90,12 @@ CREATE INDEX "bookings_user_id_idx" ON "bookings"("user_id");
 -- CreateIndex
 CREATE INDEX "bookings_event_id_idx" ON "bookings"("event_id");
 
+-- Check constraints
+ALTER TABLE "events" ADD CONSTRAINT "events_price_check" CHECK (price > 0);
+ALTER TABLE "events" ADD CONSTRAINT "events_seats_check" CHECK (capacity >= seats_available AND seats_available >= 0);
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_tickets_check" CHECK (tickets >= 1);
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_status_cancelled_check" CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL));
+
 -- AddForeignKey
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
