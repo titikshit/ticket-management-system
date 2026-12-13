@@ -2,11 +2,6 @@ import type { RequestHandler } from "express";
 import { verifyToken } from "../lib/jwt.js";
 import { AppError } from "../lib/http-error.js";
 
-export interface AuthenticatedRequest {
-  userId: string;
-  userRole: "USER" | "ADMIN";
-}
-
 export const requireAuth: RequestHandler = (req, _res, next) => {
   const header = req.headers.authorization;
 
@@ -18,7 +13,7 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
 
   try {
     const payload = verifyToken(token);
-    (req as unknown as Record<string, unknown>).user = { userId: payload.sub, userRole: payload.role };
+    req.user = { userId: payload.sub, userRole: payload.role };
     next();
   } catch {
     throw AppError.unauthorized("unauthorized", "Invalid or expired token");

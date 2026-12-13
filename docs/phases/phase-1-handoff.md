@@ -30,6 +30,63 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (middleware increment)
+
+**Branch:** feat/auth-login (HEAD `53f35a3`, range `22a084b..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran:** `npm test` (backend) — 6 files, **31 passed, 0 failed**; `npm run lint` — clean.
+
+**Fixed and verified:**
+1. The concurrent-replay test exists and is shaped correctly: two `refresh` calls via `Promise.all`, exactly
+   one 200, one 401, and `revoked === 2`. It passes for both orderings (true race ⇒ `count === 0` path;
+   sequential loser ⇒ `usedAt` path), so it is not a lucky green.
+2. Logout now revokes the whole family (`updateMany({ familyId, revokedAt: null })`), and
+   `clearRefreshCookie()` is extracted from `logoutController`.
+3. Tests 17–20 are written and green: 401 without a header, 401 for four malformed `Authorization`
+   values (including `"Bearer "`), 403 for a non-admin token, 401 for no token before the admin check.
+
+**Changes requested:**
+
+1. **The events routes are a fake that claims success.** `modules/events/routes.ts` returns
+   `201 { id: "placeholder", code: "EVT001" }` from `POST /api/events` while persisting nothing, and
+   `GET /api/events` returns a fabricated empty page. Event endpoints are explicitly **out of Phase 1
+   scope** (`phase-1-auth.md`, Scope → Out), and this router is wired into `app.ts`, so the running API now
+   advertises a create endpoint that lies. It also has no test for the admin success path, so nothing stops
+   that placeholder from being treated as the Phase 2 contract. Make the stub honest — return 501 with
+   `not_implemented`, or move the guard tests onto a route that does not pretend to create events — and
+   delete the placeholder body before Phase 2 builds on it.
+2. **Every new middleware test asserts a rejection; none asserts access.** Nothing proves a valid token
+   gets 200 on `GET /api/events`, or that an admin token reaches the POST handler. A `requireAuth` that
+   rejected every request would pass all seven cases in `auth-middleware.test.ts`. Add the positive path
+   (register/login a user, then `GET` with the real token ⇒ 200).
+3. **`requireAuth` still double-casts the request.** `(req as unknown as Record<string, unknown>).user`
+   with no Express augmentation — carried from round-2 item 3, now that the middleware is wired and
+   tested it should be finished: `declare global { namespace Express { interface Request { user?: { userId:
+   string; userRole: "USER" | "ADMIN" } } } }`, and rename `AuthenticatedRequest` (it names a data shape,
+   not a request).
+4. **`clearRefreshCookie` duplicates the flag block** rather than sharing it — `httpOnly`, `sameSite`,
+   `secure`, `path` now live in two places that must stay identical, which is the drift I asked to remove.
+   Hoist one `REFRESH_COOKIE_OPTIONS` constant and use it for both set and clear.
+5. **Carry-over: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany` with no `where`)
+   and still asserts `code: expect.any(String)`. Target the token under test; assert the real code.
+6. **Carry-over: the test-report entry still mixes units and is stale** — `Result: 21 passed` while the
+   suite is 6 files / 31 tests, with `31/31 green` in the Notes of the same entry.
+7. **Carry-over: still no Tester or Coder handoff** for the logout or middleware increments. Four
+   consecutive increments now have no tester or coder record.
+
+**Notes:**
+1. The role is read from the JWT, so a demoted admin keeps admin rights until the access token expires
+   (15 min). Acceptable, but Phase 2's admin endpoints inherit it.
+2. `"Bearer "` only produces 401 because `verifyToken("")` throws — correct outcome, accidental route.
+   An explicit empty-token check reads better.
+3. `refresh_tokens` still has no pruning; every login and rotation adds a row forever.
+4. Replaying an already-revoked token still returns `invalid_token` while a fresh replay returns
+   `token_revoked` — two codes for one situation.
+
+---
+
 ### 2026-12-13 — Reviewer (logout increment)
 
 **Branch:** feat/auth-login (HEAD `22a084b`, range `7b11010..HEAD`)

@@ -25,6 +25,10 @@ export class AppError extends Error {
     return new AppError(404, code, message);
   }
 
+  static notImplemented(code: string, message: string): AppError {
+    return new AppError(501, code, message);
+  }
+
   static conflict(code: string, message: string): AppError {
     return new AppError(409, code, message);
   }

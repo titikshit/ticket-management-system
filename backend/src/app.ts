@@ -5,6 +5,7 @@ import cors from "cors";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { authRouter } from "./modules/auth/routes.js";
+import { eventsRouter } from "./modules/events/routes.js";
 
 export function createApp(): Express {
   const app = express();
@@ -14,6 +15,7 @@ export function createApp(): Express {
   app.use(cookieParser());
 
   app.use("/api/auth", authRouter);
+  app.use("/api/events", eventsRouter);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
