@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 79% statements, 81% lines
-- **Notes:** Tests 1–3 green: register 201, duplicate 409, case-insensitive 409. Check constraints, $transaction, type cleanup, requireAdmin 401 fix all applied.
+- **Notes:** Tests 1–8 green (added missing-name → 400, 4 invalid-email variants). Zod validation rejects before service. 9/9 total (8 register + 1 health).
 
 ## 2026-12-13 — integration
 
