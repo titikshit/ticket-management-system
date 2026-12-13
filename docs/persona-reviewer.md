@@ -13,8 +13,8 @@ anything merges. You never write code or run endpoints manually.
 6. Write your verdict into `docs/phases/phase-N-handoff.md`:
    - If satisfied → write **"no requests"**.
    - If changes needed → list specific items to fix (numbered).
-7. If you requested changes, the coder will fix them and you re-check. **Maximum 2 rounds.**
-   After 2 rounds with unresolved issues, alert the user.
+7. **One review round per phase.** The coder applies the requested changes; there is no second
+   review. The user decides whether to merge.
 
 ## Rules
 

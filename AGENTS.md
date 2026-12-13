@@ -57,6 +57,8 @@ npm run lint
   - A phase's decisions live **only** in that phase file and are the source of truth for that phase.
   - A later phase supersedes an earlier one: mark the old phase `superseded by phase-N` and change
     nothing else in it. Never rewrite history.
+  - Each phase gets **one review round**; the coder applies the requested changes and the user makes
+    the merge call.
 - **TDD:** red → green → refactor. A failing test commit precedes the implementation commit. Tests are
   written first and belong in the phase file before the code exists.
 - **SOLID:** SRP — one reason to change per module/service; OCP — extend via new code, not edits to
