@@ -2,6 +2,41 @@
 
 One entry per run. Newest on top.
 
+## 2026-12-13 — integration
+
+- **Command:** `npm test` (backend, reviewer round-3 review)
+- **Result:** 3 passed, 0 failed
+- **Coverage:** —
+- **Notes:** Test 2 added and passing on `801f960`; `npm run lint` clean. Expected 409 prints a `prisma:error` block for `users_email_key`.
+
+## 2026-12-13 — integration
+
+- **Command:** `npm test` (backend, coder round-3 fixes)
+- **Result:** 4 passed, 0 failed
+- **Coverage:** 79% statements, 81% lines
+- **Notes:** 13/13 green. Tests 9–12 added: malformed emails (4 variants) and short password. Zod handles all. Coverage steady.
+
+## 2026-12-13 — integration
+
+- **Command:** `npm test` (backend, reviewer round-2 review)
+- **Result:** 2 passed, 0 failed
+- **Coverage:** —
+- **Notes:** Same 2/2 as the coder run, re-verified on `338a0c3`; register test still hits real Postgres. `npm run lint` clean.
+
+## 2026-12-13 — unit
+
+- **Command:** `npm test` (frontend, reviewer round-2 review)
+- **Result:** 1 passed, 0 failed
+- **Coverage:** —
+- **Notes:** App-shell smoke test unchanged by the fixes; `npm run lint` clean.
+
+## 2026-12-13 — integration
+
+- **Command:** `npm test` (backend)
+- **Result:** 2 passed, 0 failed
+- **Coverage:** — (not measured yet)
+- **Notes:** Register endpoint passes against real Postgres (`tickets_test`). Health smoke test passes. Schema migrated with snake_case mapping and uuid/timestamptz types.
+
 ## 2026-12-12 — unit
 
 - **Command:** `npm test` (frontend)
