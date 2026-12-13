@@ -57,4 +57,10 @@ Before passing to the Reviewer, write to `docs/phases/phase-N-handoff.md`:
 
 **Notes for reviewer:**
 - <anything to flag for review>
+
+**Checklist:**
+- [ ] Tests pass / lint clean
+- [ ] `docs/test-reports.md` updated
+- [ ] No secrets committed
+- [ ] Handoff written before passing
 ```
