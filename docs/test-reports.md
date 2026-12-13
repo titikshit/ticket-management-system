@@ -4,6 +4,14 @@ One entry per run. Newest on top.
 
 ## 2026-12-13 — integration
 
+- **Command:** `npx vitest run --coverage` (backend)
+- **Result:** 95 passed, 0 failed (12 files)
+- **Coverage:** 94% statements, 95% lines
+- **Notes:** Phase 5 — bookings/me scoped to the caller, cancel with owner/confirmed/start guards and seat restore, double-cancel race (one 200, one 409), add-seats raising capacity and availability together. Invariant `capacity = seats_available + sold` asserted after each seat-changing operation.
+
+
+## 2026-12-13 — integration
+
 - **Command:** `npx vitest run` (backend)
 - **Result:** 83 passed, 0 failed (11 files)
 - **Notes:** Phase 4 review fixes — partial-capacity race (5 of 10 two-seat requests), booking ownership asserted, one clock shared between the SQL guard and the classification, router mounted at `/api/events`.

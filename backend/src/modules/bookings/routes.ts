@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/require-auth.js";
-import { bookTicketsController } from "./controller.js";
+import { listMyBookingsController, cancelBookingController } from "./controller.js";
 
 export const bookingsRouter = Router();
 
-bookingsRouter.post("/:id/book", requireAuth, bookTicketsController);
+bookingsRouter.get("/me", requireAuth, listMyBookingsController);
+bookingsRouter.post("/:id/cancel", requireAuth, cancelBookingController);
