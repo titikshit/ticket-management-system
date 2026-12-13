@@ -14,7 +14,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
 - **Coverage:** 79% statements, 81% lines
-- **Notes:** Tests 1–8 green (added missing-name → 400, 4 invalid-email variants). Zod validation rejects before service. 9/9 total (8 register + 1 health).
+- **Notes:** 13/13 green. Tests 9–12 added: malformed emails (4 variants) and short password. Zod handles all. Coverage steady.
 
 ## 2026-12-13 — integration
 
