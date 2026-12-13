@@ -24,9 +24,10 @@ async function registerUser() {
   }
 
   const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
-  const registerCookie = cookies?.find((c) => /^refresh/i.test(c));
+  const registerCookieHeader = cookies?.find((c) => /^refresh/i.test(c));
+  const registerCookieValue = registerCookieHeader?.match(/^refresh=([^;]+)/)?.[1];
 
-  return { payload, user: response.body.user, registerCookie };
+  return { payload, user: response.body.user, registerCookie: registerCookieValue };
 }
 
 describe("POST /api/auth/login", () => {

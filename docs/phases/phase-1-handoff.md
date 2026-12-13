@@ -30,6 +30,72 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (refresh increment)
+
+**Branch:** feat/auth-login (HEAD `7b11010`, range `787ed71..HEAD`)
+
+**Verdict:** changes requested
+
+**Ran:** `npm test` (backend) — 4 files, **21 passed, 0 failed**; `npm run lint` — 0 errors, 2 warnings
+(the same `coverage/` warnings, item 5 below). Frontend untouched.
+
+**What is right:**
+- Rotation is atomic for the happy path: mark used + insert new row share one `$transaction`, the new row
+  keeps `familyId`, and the new expiry is a fresh TTL.
+- Replay (sequential) revokes the whole family via `updateMany({ familyId, revokedAt: null })`.
+- 401s carry the error envelope and set no cookie; no `accessToken` leaks into failures.
+- Test 13 proves family scoping properly: the replayed family is dead while the registration token in a
+  *different* family still refreshes with 200.
+- Test 11 uses `cookieValue()` correctly and asserts count +1 and exactly one `used_at` row.
+
+**Changes requested:**
+
+1. **Replay detection is a TOCTOU race — D19's core rule can be defeated.** `refreshSession` reads with
+   `findUnique`, checks `stored.usedAt`, then marks it used inside a transaction with an unconditional
+   `update`. Two concurrent requests carrying the same cookie both read `usedAt = null`, both mark it
+   used and both mint a token, so the replay is never detected and the family is never revoked. Make the
+   claim conditional — `updateMany({ where: { id, usedAt: null }, data: { usedAt: now } })` inside the
+   transaction, and when `count === 0` treat it as replay: revoke the family, 401. Add the test that
+   proves it (`Promise.all` of two refreshes with the same cookie ⇒ one 200, one 401, family revoked).
+2. **The third copy of token minting.** `refreshSession` hand-rolls generate → hash → `create` instead of
+   reusing `issueRefreshToken`; extend that helper with an optional `familyId` argument rather than
+   duplicating the expiry and hashing rules again (round-4 item 3 regressing).
+3. **Dead check that runs too late.** The `user` lookup after rotation cannot fail — `refresh_tokens`
+   cascade-deletes with the user — and if it did, the token would already be rotated while the client
+   got a 401. Fetch the user with the token (`include: { user: true }`) before the transaction and drop
+   the second query.
+4. **The expired-token test expires every row in the database.** `prisma.refreshToken.updateMany({ data:
+   { expiresAt: … } })` has no `where`, so it only works because of truncation and would mask ordering
+   bugs. Target the token under test. Its `code: expect.any(String)` assertion is also too loose — assert
+   the real code.
+5. **Carry-over, still open: `npm run lint` lints generated `coverage/`** — `eslint.config.js` still omits
+   `coverage/**`, so `block-navigation.js` and `theme.js` keep producing the two warnings.
+6. **Carry-over, still open: the vacuous token comparison in `auth-login.test.ts`** — `auth-login.test.ts`
+   is unchanged since `787ed71`, so `expect(cookieValue).not.toBe(registerCookie)` still compares a bare
+   token against a whole cookie header and passes unconditionally. `auth-refresh.test.ts` shows the
+   correct pattern with `cookieValue()` — apply it there.
+7. **Carry-over, still open: `docs/test-reports.md` is being rewritten in place.** The entry that was
+   `79%/81%, 13/13` is now `89%/91%, 21/21` — a third run overwriting the first, against `doclog` rule 5.
+   Append, never mutate. It also still mixes units: `Result: 4 passed` (files) beside `21/21 green`,
+   while the per-file breakdown quoted there (`6 + 4 + 4 + 1 = 15`) does not add up to 21.
+8. **Carry-over, still open: no Tester or Coder handoff** for the login *or* the refresh increment. Every
+   role entry in this file after the round-3 fixes is mine.
+
+**Notes:**
+1. `const [newToken] = await prisma.$transaction(…)` returning `[token]` just to destructure it back is
+   noise — return the string.
+2. Expired/revoked are checked before `usedAt`, so a token that is both replayed *and* expired returns
+   `invalid_token` without revoking its family. Harmless in practice; worth a line in D19 if intended.
+3. Three different 401 codes (`missing_token`, `invalid_token`, `token_revoked`) — `token_revoked` tells a
+   caller the token was once valid. Standard and acceptable, but if D21 is meant to be a single opaque
+   code for every auth failure, this contradicts it.
+4. No chained-rotation test (refresh → refresh again with the rotated cookie) and no test that the new
+   access token's `sub`/`role` match the user. Cheap to add.
+5. The 401 path does not clear the refresh cookie; the browser keeps sending a dead token until it
+   expires. Phase 6 will need to handle that.
+
+---
+
 ### 2026-12-13 — Reviewer (login round 2)
 
 **Branch:** feat/auth-login, HEAD `787ed71` (range `af582ac..HEAD`)

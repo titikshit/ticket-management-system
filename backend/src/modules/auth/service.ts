@@ -55,6 +55,7 @@ function generateFamilyId(): string {
 export async function issueRefreshToken(
   client: PrismaClient | Prisma.TransactionClient,
   userId: string,
+  familyId?: string,
 ): Promise<string> {
   const token = generateRefreshToken();
   const tokenHash = hashToken(token);
@@ -63,7 +64,7 @@ export async function issueRefreshToken(
     data: {
       userId,
       tokenHash,
-      familyId: generateFamilyId(),
+      familyId: familyId ?? generateFamilyId(),
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
     },
   });
@@ -98,7 +99,10 @@ export async function loginUser(input: LoginInput) {
 export async function refreshSession(refreshTokenValue: string) {
   const tokenHash = hashToken(refreshTokenValue);
 
-  const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
+  const stored = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
 
   if (!stored || stored.expiresAt < new Date() || stored.revokedAt) {
     throw AppError.unauthorized("invalid_token", "Invalid or expired refresh token");
@@ -112,35 +116,31 @@ export async function refreshSession(refreshTokenValue: string) {
     throw AppError.unauthorized("token_revoked", "Refresh token has been revoked");
   }
 
-  const [newToken] = await prisma.$transaction(async (tx) => {
-    await tx.refreshToken.update({
-      where: { id: stored.id },
+  const result = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.refreshToken.updateMany({
+      where: { id: stored.id, usedAt: null },
       data: { usedAt: new Date() },
     });
 
-    const token = generateRefreshToken();
-    const newHash = hashToken(token);
+    if (count === 0) {
+      await tx.refreshToken.updateMany({
+        where: { familyId: stored.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return { type: "replay" as const };
+    }
 
-    await tx.refreshToken.create({
-      data: {
-        userId: stored.userId,
-        tokenHash: newHash,
-        familyId: stored.familyId,
-        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
-      },
-    });
+    const newToken = await issueRefreshToken(tx, stored.userId, stored.familyId);
+    const accessToken = signToken({ sub: stored.user.id, role: stored.user.role });
 
-    return [token];
+    return { type: "rotated" as const, accessToken, refreshToken: newToken };
   });
 
-  const user = await prisma.user.findUnique({ where: { id: stored.userId } });
-  if (!user) {
-    throw AppError.unauthorized("invalid_token", "User not found");
+  if (result.type === "replay") {
+    throw AppError.unauthorized("token_revoked", "Refresh token has been revoked");
   }
 
-  const accessToken = signToken({ sub: user.id, role: user.role });
-
-  return { accessToken, refreshToken: newToken };
+  return { accessToken: result.accessToken, refreshToken: result.refreshToken };
 }
 
 export function getRefreshCookieMaxAge(): number {
