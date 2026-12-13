@@ -7,7 +7,7 @@ One entry per run. Newest on top.
 - **Command:** `npm test` (backend, TOCTOU fix + review items)
 - **Result:** 21 passed, 0 failed
 - **Coverage:** 88% statements, 90% lines
-- **Notes:** TOCTOU race fixed. Logout revokes family. clearRefreshCookie extracted. Concurrent TOCTOU test added. 24/24 green.
+- **Notes:** Test 17 — middleware guards GET /api/events. Stub events route with requireAuth. 25/25 green.
 
 ## 2026-12-13 — integration
 
