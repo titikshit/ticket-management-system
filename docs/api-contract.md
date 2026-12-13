@@ -64,6 +64,7 @@ Seats never change on a failed booking or cancellation.
   "startsAt": "2027-03-15T19:00:00.000Z",
   "price": 49.99,
   "capacity": 500,
+  "photoUrl": null,
   "seatsAvailable": 500
 }
 ```
@@ -171,7 +172,8 @@ non-finite price, page out of range). **401** `unauthorized`.
 ```
 
 `code` is stored upper-cased and is unique across all events, including soft-deleted ones. `capacity` ≥ 1,
-`price` > 0. New events start with `seatsAvailable = capacity`.
+`price` > 0. New events start with `seatsAvailable = capacity`. `photoUrl` is server-managed: it is
+`null` until the photo-upload phase lands, and the client never sets it.
 
 **201** → Event. **400** `validation_error` · **401** · **403** `forbidden` · **409** `code_taken`.
 

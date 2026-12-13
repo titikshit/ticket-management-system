@@ -19,6 +19,7 @@ function serialise(event: {
   startsAt: Date;
   price: Prisma.Decimal;
   capacity: number;
+  photoUrl: string | null;
   seatsAvailable: number;
 }) {
   return {
@@ -30,6 +31,7 @@ function serialise(event: {
     startsAt: event.startsAt,
     price: Number(event.price),
     capacity: event.capacity,
+    photoUrl: event.photoUrl,
     seatsAvailable: event.seatsAvailable,
   };
 }
