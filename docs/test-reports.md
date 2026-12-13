@@ -5,6 +5,13 @@ One entry per run. Newest on top.
 ## 2026-12-13 — integration
 
 - **Command:** `npx vitest run` (backend)
+- **Result:** 101 passed, 0 failed (12 files)
+- **Notes:** Phase 5.6 review fixes — active rows now sort before deleted (`NULLS FIRST`, asserted by order not by lookup), `includeDeleted` no longer hides past events, `deletedAt` is required in the serialiser shape, and `searchEvents` keeps its simple ordering.
+
+
+## 2026-12-13 — integration
+
+- **Command:** `npx vitest run` (backend)
 - **Result:** 100 passed, 0 failed (12 files)
 - **Notes:** Phase 5.6 — admin-only `includeDeleted=true` widens the events list, `deletedAt` added to the event payload, non-admin use returns 403. Default listing unchanged.
 
