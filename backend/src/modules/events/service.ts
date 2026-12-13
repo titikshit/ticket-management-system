@@ -21,6 +21,7 @@ function serialise(event: {
   capacity: number;
   photoUrl: string | null;
   seatsAvailable: number;
+  deletedAt: Date | null;
 }) {
   return {
     id: event.id,
@@ -33,6 +34,7 @@ function serialise(event: {
     capacity: event.capacity,
     photoUrl: event.photoUrl,
     seatsAvailable: event.seatsAvailable,
+    deletedAt: event.deletedAt,
   };
 }
 
@@ -142,14 +144,16 @@ export async function deleteEvent(eventId: string) {
   }
 }
 
-export async function listEvents(page: number) {
-  const where = { deletedAt: null, startsAt: { gt: new Date() } };
+export async function listEvents(page: number, includeDeleted = false) {
+  const where: Prisma.EventWhereInput = includeDeleted ? {} : { deletedAt: null, startsAt: { gt: new Date() } };
 
   const [total, events] = await Promise.all([
     prisma.event.count({ where }),
     prisma.event.findMany({
       where,
-      orderBy: { startsAt: "asc" },
+      orderBy: includeDeleted
+        ? [{ deletedAt: { sort: "asc", nulls: "first" } }, { startsAt: "asc" }]
+        : [{ startsAt: "asc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),

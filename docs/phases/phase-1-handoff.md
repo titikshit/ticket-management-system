@@ -30,6 +30,54 @@ Each role appends their handoff below after completing their work. Newest on top
 ```
 ---
 
+### 2026-12-13 — Reviewer (phase 5.6 — admin deleted events, single round)
+
+**Branch:** feat/auth-login (HEAD `a40f6bc`, range `902223b..HEAD`)
+
+**Verdict:** changes requested — single review round for the phase; there is no re-check.
+
+**Ran:** `npm test` (backend) — 12 files, **100 passed, 0 failed**; `npm run lint` — clean. One Prisma/SQL
+probe (read-only) to confirm the ordering below.
+
+**Phase-5.5 fixes verified:** the 100,000,000 ceiling is enforced on create *and* update, `add-seats`
+returns 400 `capacity_overflow` when it would pass the ceiling, and the contract now states the limit; the
+contract also documents the refresh cookie exactly (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`,
+`Max-Age` = TTL days, `Secure` in production, `credentials: "include"`).
+
+**Phase-5.6 verified:** `includeDeleted=true` widens the list for an admin, a non-admin gets 403, and
+`deletedAt` is now in every event payload (`null` when active), with tests for both states.
+
+**Changes requested:**
+
+1. **The ordering is inverted — deleted rows come first, not last.** `orderBy: [{ deletedAt: "asc" }]`
+   emits `ORDER BY "deleted_at" ASC`, and PostgreSQL sorts NULLs **last** for `ASC` (probe: `NULLPOS:
+   value | NULL`). Active rows have `deletedAt = NULL`, so they sort *after* the deleted ones — the opposite
+   of D41 and of the contract's "ordered after the active ones". Use
+   `{ deletedAt: { sort: "asc", nulls: "first" } }` and assert the actual order in the test; today the
+   test only checks `total` and looks rows up by id, so it passes with the bug in place.
+2. **`includeDeleted` still excludes past events.** The widened `where` keeps `startsAt: { gt: now() }`, so
+   a soft-deleted event that has already started never appears in the admin Deleted tab — and any deleted
+   event silently disappears from that tab once its start time passes. Decide the rule and implement it:
+   with the flag set, drop the `startsAt` filter (or document the exclusion in D39 and the contract).
+3. **Carry-over, tenth review: `auth-refresh.test.ts` test 12** still expires *every* row (`updateMany`
+   with no `where`) and still asserts `code: expect.any(String)`.
+4. **No Tester or Coder handoff for phases 3, 4, 5, 5.5 or 5.6.** The last role entry in this file is
+   "Coder (Phase 2, option C)".
+
+**Notes:**
+1. The same `orderBy` change was applied to `searchEvents`, where every row has `deletedAt = NULL`, so it
+   is a no-op — harmless, but it hides the fact that only `listEvents` needed it.
+2. `serialise` requires `photoUrl` in its input type but makes `deletedAt` optional, so a future partial
+   `select` would silently emit `deletedAt: null` instead of failing to compile. Make both required.
+3. `includeDeleted` only matches the literal `"true"`; `?includeDeleted=1` or `TRUE` is silently ignored
+   rather than rejected. Acceptable, and the contract now documents the exact spelling.
+4. No test sends `?includeDeleted=true` without a token; the 401 is guaranteed by `requireAuth` running
+   first, so this is coverage, not correctness.
+5. Contract, design spec and code now agree on `photoUrl`, `deletedAt`, the 100M ceiling and the cookie
+   attributes — that is the first time all three line up, and it is worth keeping in sync per phase.
+
+---
+
 ### 2026-12-13 — Reviewer (phase 5.5 — photo url, single round)
 
 **Branch:** feat/auth-login (HEAD `902223b`, range `33ea656..HEAD`)

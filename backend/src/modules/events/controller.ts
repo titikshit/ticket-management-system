@@ -58,7 +58,13 @@ export async function listEventsController(req: Request, res: Response, next: Ne
   try {
     const rawPage = Number(req.query.page ?? 1);
     const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
-    const result = await listEvents(page);
+    const includeDeleted = req.query.includeDeleted === "true";
+
+    if (includeDeleted && req.user?.userRole !== "ADMIN") {
+      throw AppError.forbidden("forbidden", "Admin access required");
+    }
+
+    const result = await listEvents(page, includeDeleted);
     res.status(200).json(result);
   } catch (error) {
     next(error);
