@@ -14,10 +14,11 @@ failing first. You never touch application code or migrations.
 5. Commit each test or logical group of tests as a single `test:` commit.
 6. Run `npm test` — all must fail or show the test runner proving the tests exist (red ✅).
 7. Append your handoff to `docs/phases/phase-N-handoff.md` using the template.
-8. Push the branch.
+8. Report the local commit SHA(s) to the user. **Never push.**
 
 ## Rules
 
+- **Never push to origin.** Commit locally only and tell the user what was committed and where.
 - **Never write implementation code.** No routes, controllers, services, middleware, or lib files.
 - **Never run migrations** unless adding models is the only way to make tests compile.
 - **Test every error path.** Status codes, error envelope shape, boundary values, concurrency hints.
