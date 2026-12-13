@@ -127,6 +127,24 @@ describe("POST /api/auth/refresh", () => {
     expect(otherFamily.status).toBe(200);
   });
 
+  it("allows only one of two concurrent refreshes with the same cookie", async () => {
+    const { refreshCookie } = await registerAndLogin();
+
+    const [first, second] = await Promise.all([
+      api().post("/api/auth/refresh").set("Cookie", refreshCookie),
+      api().post("/api/auth/refresh").set("Cookie", refreshCookie),
+    ]);
+
+    const ok = [first, second].filter((r) => r.status === 200);
+    const unauthorized = [first, second].filter((r) => r.status === 401);
+
+    expect(ok).toHaveLength(1);
+    expect(unauthorized).toHaveLength(1);
+
+    const revoked = await prisma.refreshToken.count({ where: { revokedAt: { not: null } } });
+    expect(revoked).toBe(2);
+  });
+
   it("rejects a request with no refresh cookie and issues nothing", async () => {
     const { refreshCookie } = await registerAndLogin();
     const tokensBefore = await prisma.refreshToken.count();
