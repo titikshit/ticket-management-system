@@ -782,3 +782,29 @@ All round-3 reviewer items addressed:
 - [x] `docs/test-reports.md` updated
 - [x] No secrets committed
 - [x] Handoff written before passing
+
+---
+
+### 2026-12-13 — Coder (Phase 2, option C)
+
+**Branch:** feat/events
+
+**Status:** done
+
+**Summary:**
+Phase 2 events CRUD built in one pass: create (admin, upper-cased unique code), update (admin,
+capacity edit safe against sold tickets), soft delete (bookings preserved), and paginated listing of
+upcoming events. 53/53 backend tests, 91% statement coverage, lint clean.
+
+**Decisions recorded in `docs/phases/phase-2-events.md`:** D22–D25.
+
+**Notes for reviewer:**
+- `capacity_below_sold` guard uses a `booking` aggregate inside the update; check the race angle.
+- Listing filters `startsAt > now()` at query time, so an event rolls off the list without a cron.
+- The middleware test that asserted 501 now asserts 200 against the real list endpoint.
+
+**Checklist:**
+- [x] Tests pass / lint clean (53/53)
+- [x] `docs/test-reports.md` updated
+- [x] No secrets committed
+- [x] Handoff written
