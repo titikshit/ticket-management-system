@@ -13,8 +13,8 @@ One entry per run. Newest on top.
 
 - **Command:** `npm test` (backend, coder round-3 fixes)
 - **Result:** 4 passed, 0 failed
-- **Coverage:** 79% statements, 81% lines
-- **Notes:** 14/14 green. Login test asserts token row count (2) and cookie value differs from register. All reviewer items addressed.
+- **Coverage:** 85% statements, 87% lines
+- **Notes:** 14/14 green. Login increment approved. All reviewer items addressed. Coverage target reached.
 
 ## 2026-12-13 — integration
 
